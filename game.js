@@ -9,6 +9,9 @@
   const integrityVal = document.getElementById('integrity-val');
   const tempVal = document.getElementById('temp-val');
   const sectorVal = document.getElementById('sector-val');
+  const timerVal = document.getElementById('timer-val');
+  const bridgeVal = document.getElementById('bridge-val');
+  const hazardVal = document.getElementById('hazard-val');
   const scoreVal = document.getElementById('score-val');
   const comboVal = document.getElementById('combo-val');
   const voltageReadout = document.getElementById('voltage-readout');
@@ -171,6 +174,7 @@
     pulseCooldown: 0,
     shake: 0,
     time: 0,
+    elapsedTime: 0,
     signals: [],
     particles: [],
     pulses: [],
@@ -361,7 +365,8 @@
   function neutralizeSignal(sig, viaPulse) {
     sig.alive = false;
     const bonus = viaPulse ? 150 : 100;
-    state.score += bonus * state.combo;
+    const accuracyBonus = Math.round(Math.max(0, 1 - Math.abs(state.voltage - sig.targetV)) * 100);
+    state.score += (bonus + accuracyBonus) * state.combo;
     state.combo = Math.min(12, state.combo + 1);
     state.sectorProgress += 1;
     state.temp = Math.max(-48.0, state.temp - 0.8);
@@ -425,6 +430,7 @@
     state.spawnTimer = 0.6;
     state.pulseCooldown = 0;
     state.shake = 0;
+    state.elapsedTime = 0;
     state.signals = [];
     state.particles = [];
     state.pulses = [];
@@ -437,6 +443,8 @@
 
   function triggerLevel1Victory() {
     state.running = false;
+    const timeBonus = Math.max(0, Math.round((120 - state.elapsedTime) * 5));
+    state.score += timeBonus;
     victoryScoreEl.textContent = state.score;
     victoryIntegrityEl.textContent = `${Math.round(state.integrity)}%`;
     overlayVictory.classList.add('active');
@@ -467,6 +475,18 @@
 
     tempVal.textContent = `${state.temp.toFixed(1)}°C`;
     sectorVal.textContent = String(state.sector).padStart(2, '0');
+    const mins = String(Math.floor(state.elapsedTime / 60)).padStart(2, '0');
+    const secs = String(Math.floor(state.elapsedTime % 60)).padStart(2, '0');
+    timerVal.textContent = `${mins}:${secs}`;
+    const lockedCount = state.crevasseBridges.filter((b) => b.locked).length;
+    bridgeVal.textContent = `${lockedCount}/${state.crevasseBridges.length}`;
+    if (state.cornices.length > 0) {
+      hazardVal.textContent = '⚠ CORNICE';
+      hazardVal.style.color = '#ff4d6d';
+    } else {
+      hazardVal.textContent = 'CLEAR';
+      hazardVal.style.color = '#7effd4';
+    }
     scoreVal.textContent = String(state.score).padStart(5, '0');
     comboVal.textContent = `x${state.combo}`;
     voltageReadout.textContent = `${state.voltage.toFixed(2)} V`;
@@ -520,6 +540,7 @@
     });
 
     if (!state.running) return;
+    state.elapsedTime += dt;
 
     // Beginner-friendly objectives in Sector 01
     if (state.sector === 1 && state.tutorialObjIndex < 3) {
