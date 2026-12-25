@@ -175,9 +175,9 @@
     activeBridgeIndex: -1,
     hoveredBridgeIndex: -1,
     crevasseBridges: [
-      { pos: 0.35 },
-      { pos: 0.55 },
-      { pos: 0.72 }
+      { pos: 0.35, locked: false },
+      { pos: 0.55, locked: false },
+      { pos: 0.72, locked: false }
     ],
     motorA: { voltage: 6.0, angle: 0, rpm: 0, active: true },
     motorB: { voltage: 6.0, angle: 0, rpm: 0, active: true },
@@ -341,6 +341,17 @@
     const color = sig.type === 'thermal' ? '#ff9f43' : sig.type === 'glitch' ? '#b388ff' : '#5ce1ff';
     spawnBurst(sig.x, sig.y, color, 22);
     audio.playLock(state.combo);
+
+    // Lock the next crevasse bridge on successful opposite-polarity pairing
+    const nextBridge = state.crevasseBridges.find((b) => !b.locked);
+    if (nextBridge) {
+      nextBridge.locked = true;
+      if (state.crevasseBridges.every((b) => b.locked)) {
+        state.score += 300;
+        state.temp = Math.max(-48.0, state.temp - 3.0);
+        state.crevasseBridges.forEach((b) => { b.locked = false; });
+      }
+    }
   }
 
   function damageCore(sig) {
@@ -700,12 +711,23 @@
       const synced = Math.abs(bridgeV - state.voltage) <= 1.0;
 
       // Bridge rail
-      ctx.strokeStyle = synced ? 'rgba(92, 225, 255, 0.85)' : 'rgba(191, 239, 255, 0.35)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = bridge.locked
+        ? '#7effd4'
+        : synced
+        ? 'rgba(92, 225, 255, 0.85)'
+        : 'rgba(191, 239, 255, 0.35)';
+      ctx.lineWidth = bridge.locked ? 5 : 4;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y);
       ctx.lineTo(b.x2, b.y);
       ctx.stroke();
+
+      if (bridge.locked) {
+        ctx.fillStyle = '#7effd4';
+        ctx.font = '700 9px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('LOCKED', (b.x1 + b.x2) * 0.5, b.y + 15);
+      }
 
       // End anchors
       [b.x1, b.x2].forEach((ax) => {
