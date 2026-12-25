@@ -177,6 +177,8 @@
       { pos: 0.55 },
       { pos: 0.72 }
     ],
+    motorA: { voltage: 6.0, angle: 0, rpm: 0, active: true },
+    motorB: { voltage: 6.0, angle: 0, rpm: 0, active: true },
     lastDragX: 0,
     lastDragY: 0
   };
@@ -438,6 +440,16 @@
       c.x += c.speed * dt;
       if (c.x - c.w > state.width) c.x = -c.w;
     }
+
+    // Update independent twin motors based on divided voltage
+    state.motorA.voltage = state.voltage;
+    state.motorB.voltage = MAX_V - state.voltage;
+    [state.motorA, state.motorB].forEach((m, idx) => {
+      m.active = m.voltage >= 1.5;
+      const targetRpm = m.active ? 1.2 + m.voltage * 0.95 : 0;
+      m.rpm += (targetRpm - m.rpm) * Math.min(1, dt * 8);
+      m.angle += m.rpm * dt * (idx === 0 ? 1 : -1);
+    });
 
     if (!state.running) return;
 
@@ -730,11 +742,9 @@
     const core = getCoreCenter();
     const dial = getDialCenter();
     const motorOffset = core.r * 1.9;
-    const motorAV = state.voltage;
-    const motorBV = MAX_V - state.voltage;
     const motors = [
-      { id: 'A', x: core.x - motorOffset, y: core.y + core.r * 0.55, dir: 1, v: motorAV },
-      { id: 'B', x: core.x + motorOffset, y: core.y + core.r * 0.55, dir: -1, v: motorBV }
+      { id: 'A', x: core.x - motorOffset, y: core.y + core.r * 0.55, data: state.motorA },
+      { id: 'B', x: core.x + motorOffset, y: core.y + core.r * 0.55, data: state.motorB }
     ];
 
     // Power conduit from potentiometer assembly to core
@@ -746,42 +756,54 @@
     ctx.stroke();
 
     for (const m of motors) {
-      const share = m.v / MAX_V;
+      const { voltage, angle, active } = m.data;
+      const share = voltage / MAX_V;
+      const overdrive = voltage >= 8.5;
 
       // Conduit to core (intensity scales with divided voltage)
-      ctx.strokeStyle = `rgba(92, 225, 255, ${0.15 + share * 0.65})`;
-      ctx.lineWidth = 1.5 + share * 2.5;
+      ctx.strokeStyle = active
+        ? `rgba(92, 225, 255, ${0.2 + share * 0.65})`
+        : 'rgba(127, 162, 190, 0.15)';
+      ctx.lineWidth = active ? 1.5 + share * 2.5 : 1;
       ctx.beginPath();
       ctx.moveTo(m.x, m.y);
       ctx.lineTo(core.x, core.y);
       ctx.stroke();
 
+      // Overdrive aura
+      if (overdrive) {
+        ctx.strokeStyle = 'rgba(126, 255, 212, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 21, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Motor housing
-      ctx.fillStyle = 'rgba(10, 28, 48, 0.92)';
-      ctx.strokeStyle = share > 0.5 ? '#7effd4' : '#5ce1ff';
-      ctx.lineWidth = 1.5 + share * 1.2;
+      ctx.fillStyle = active ? 'rgba(10, 28, 48, 0.92)' : 'rgba(8, 16, 28, 0.75)';
+      ctx.strokeStyle = !active ? '#4a647d' : overdrive ? '#7effd4' : '#5ce1ff';
+      ctx.lineWidth = active ? 1.5 + share * 1.2 : 1;
       ctx.beginPath();
       ctx.arc(m.x, m.y, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Spinning rotor blades (speed proportional to divided voltage)
-      const spin = state.time * (0.6 + m.v * 0.75) * m.dir;
-      ctx.strokeStyle = '#bfefff';
+      // Spinning rotor blades (using independent motor angle)
+      ctx.strokeStyle = active ? '#bfefff' : '#5a738c';
       ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) {
-        const a = spin + (i * Math.PI * 2) / 3;
+        const a = angle + (i * Math.PI * 2) / 3;
         ctx.beginPath();
         ctx.moveTo(m.x, m.y);
         ctx.lineTo(m.x + Math.cos(a) * 11, m.y + Math.sin(a) * 11);
         ctx.stroke();
       }
 
-      // Divided voltage readout under each motor
-      ctx.fillStyle = '#bfefff';
+      // Divided voltage & state readout under each motor
+      ctx.fillStyle = active ? '#bfefff' : '#7fa2be';
       ctx.font = '600 10px Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`M${m.id}: ${m.v.toFixed(1)}V`, m.x, m.y + 28);
+      ctx.fillText(`M${m.id}: ${voltage.toFixed(1)}V`, m.x, m.y + 28);
     }
   }
 
