@@ -185,9 +185,9 @@
     activeBridgeIndex: -1,
     hoveredBridgeIndex: -1,
     crevasseBridges: [
-      { pos: 0.35, locked: false },
-      { pos: 0.55, locked: false },
-      { pos: 0.72, locked: false }
+      { pos: 0.35, locked: false, reqPolarity: '+' },
+      { pos: 0.55, locked: false, reqPolarity: '-' },
+      { pos: 0.72, locked: false, reqPolarity: '+' }
     ],
     motorA: { voltage: 6.0, angle: 0, rpm: 0, active: true },
     motorB: { voltage: 6.0, angle: 0, rpm: 0, active: true },
@@ -374,14 +374,21 @@
     showFeedback(`LOCKED! +${bonus * state.combo}`, '#7effd4');
     audio.playLock(state.combo);
 
-    // Lock the next crevasse bridge on successful opposite-polarity pairing
-    const nextBridge = state.crevasseBridges.find((b) => !b.locked);
+    // Lock the matching crevasse bridge on successful opposite-polarity pairing
+    const nextBridge =
+      state.sector >= 2
+        ? state.crevasseBridges.find((b) => !b.locked && b.reqPolarity === sig.polarity)
+        : state.crevasseBridges.find((b) => !b.locked);
     if (nextBridge) {
       nextBridge.locked = true;
       if (state.crevasseBridges.every((b) => b.locked)) {
         state.score += 300;
         state.temp = Math.max(-48.0, state.temp - 3.0);
-        state.crevasseBridges.forEach((b) => { b.locked = false; });
+        showFeedback('ALL BRIDGES LOCKED! +300', '#7effd4');
+        state.crevasseBridges.forEach((b) => {
+          b.locked = false;
+          b.reqPolarity = Math.random() < 0.5 ? '+' : '-';
+        });
       }
     }
   }
@@ -884,6 +891,11 @@
         ctx.font = '700 9px Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.fillText('LOCKED', (b.x1 + b.x2) * 0.5, b.y + 15);
+      } else if (state.sector >= 2) {
+        ctx.fillStyle = '#ff9f43';
+        ctx.font = '700 9px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`REQ: ${bridge.reqPolarity}`, (b.x1 + b.x2) * 0.5, b.y + 15);
       }
 
       // End anchors
