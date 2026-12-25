@@ -13,6 +13,10 @@
   const comboVal = document.getElementById('combo-val');
   const voltageReadout = document.getElementById('voltage-readout');
   const targetReadout = document.getElementById('target-readout');
+  const motorAVal = document.getElementById('motor-a-val');
+  const motorBVal = document.getElementById('motor-b-val');
+  const motorABar = document.getElementById('motor-a-bar');
+  const motorBBar = document.getElementById('motor-b-bar');
   const muteBtn = document.getElementById('mute-btn');
   const pulseBtn = document.getElementById('pulse-btn');
 
@@ -396,6 +400,12 @@
     scoreVal.textContent = String(state.score).padStart(5, '0');
     comboVal.textContent = `x${state.combo}`;
     voltageReadout.textContent = `${state.voltage.toFixed(2)} V`;
+    const motorAV = state.voltage;
+    const motorBV = MAX_V - state.voltage;
+    motorAVal.textContent = `${motorAV.toFixed(2)} V`;
+    motorBVal.textContent = `${motorBV.toFixed(2)} V`;
+    motorABar.style.width = `${(motorAV / MAX_V) * 100}%`;
+    motorBBar.style.width = `${(motorBV / MAX_V) * 100}%`;
 
     // Nearest signal target
     const core = getCoreCenter();

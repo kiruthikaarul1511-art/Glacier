@@ -446,6 +446,50 @@ html, body {
   transform: scale(0.97);
 }
 
+.motor-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.motor-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 105px;
+}
+
+.motor-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  color: var(--text-dim);
+}
+
+.motor-head strong {
+  color: var(--ice);
+}
+
+.motor-bar-wrap {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.motor-bar {
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, #5ce1ff, #7effd4);
+  transition: width 0.08s linear;
+}
+
+.motor-bar.b {
+  background: linear-gradient(90deg, #38bdf8, #a78bfa);
+}
+
 @media (max-width: 680px) {
   .title { display: none; }
   .stats { gap: 10px; }
