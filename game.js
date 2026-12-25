@@ -143,6 +143,7 @@
     height: 0,
     dpr: 1,
     voltage: 6.0,
+    targetDialV: 6.0,
     targetVoltage: 6.0,
     integrity: 100,
     temp: -42.0,
@@ -216,8 +217,7 @@
   }
 
   function setVoltage(v) {
-    state.voltage = clamp(v, MIN_V, MAX_V);
-    audio.playDialTick(state.voltage);
+    state.targetDialV = clamp(v, MIN_V, MAX_V);
   }
 
   function getDialCenter() {
@@ -422,13 +422,21 @@
 
     if (!state.running) return;
 
-    // Keyboard dial tuning
-    const dialSpeed = 5.8;
-    if (state.keys['ArrowLeft'] || state.keys['KeyA']) {
-      setVoltage(state.voltage - dialSpeed * dt);
+    // Keyboard dial tuning (Shift for fine precision)
+    const fine = state.keys['ShiftLeft'] || state.keys['ShiftRight'] ? 0.35 : 1;
+    const dialSpeed = 6.2 * fine;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA'] || state.keys['ArrowDown'] || state.keys['KeyS']) {
+      setVoltage(state.targetDialV - dialSpeed * dt);
     }
-    if (state.keys['ArrowRight'] || state.keys['KeyD']) {
-      setVoltage(state.voltage + dialSpeed * dt);
+    if (state.keys['ArrowRight'] || state.keys['KeyD'] || state.keys['ArrowUp'] || state.keys['KeyW']) {
+      setVoltage(state.targetDialV + dialSpeed * dt);
+    }
+
+    // Smoothly interpolate dial voltage
+    const prevV = state.voltage;
+    state.voltage += (state.targetDialV - state.voltage) * Math.min(1, dt * 18);
+    if (Math.abs(state.voltage - prevV) > 0.01) {
+      audio.playDialTick(state.voltage);
     }
 
     if (state.pulseCooldown > 0) state.pulseCooldown -= dt;
@@ -919,26 +927,58 @@
     state.keys[e.code] = false;
   });
 
+  function pointerToDialVoltage(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const dial = getDialCenter();
+    const dist = Math.hypot(px - dial.x, py - dial.y);
+    if (dist <= dial.r * 1.35) {
+      let a = Math.atan2(py - dial.y, px - dial.x);
+      const startA = Math.PI * 0.75;
+      if (a < startA) a += Math.PI * 2;
+      const norm = clamp((a - startA) / (Math.PI * 1.5), 0, 1);
+      setVoltage(MIN_V + norm * (MAX_V - MIN_V));
+      return true;
+    }
+    return false;
+  }
+
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    setVoltage(state.voltage - Math.sign(e.deltaY) * 0.25);
+    setVoltage(state.targetDialV - Math.sign(e.deltaY) * 0.3);
   }, { passive: false });
 
   canvas.addEventListener('pointerdown', (e) => {
     audio.init();
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    // Click on an incoming signal to trigger Cryo-Pulse
+    for (const sig of state.signals) {
+      if (sig.alive && Math.hypot(px - sig.x, py - sig.y) <= sig.radius + 16) {
+        triggerPulse();
+        return;
+      }
+    }
+
     state.dragging = true;
     state.lastDragX = e.clientX;
     state.lastDragY = e.clientY;
+    pointerToDialVoltage(e.clientX, e.clientY);
     canvas.setPointerCapture(e.pointerId);
   });
 
   canvas.addEventListener('pointermove', (e) => {
     if (!state.dragging) return;
-    const dx = e.clientX - state.lastDragX;
-    const dy = e.clientY - state.lastDragY;
+    if (!pointerToDialVoltage(e.clientX, e.clientY)) {
+      const dx = e.clientX - state.lastDragX;
+      const dy = e.clientY - state.lastDragY;
+      setVoltage(state.targetDialV + (dx - dy * 0.5) * 0.035);
+    }
     state.lastDragX = e.clientX;
     state.lastDragY = e.clientY;
-    setVoltage(state.voltage + (dx - dy * 0.5) * 0.035);
   });
 
   canvas.addEventListener('pointerup', () => {
