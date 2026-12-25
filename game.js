@@ -18,6 +18,7 @@
   const motorABar = document.getElementById('motor-a-bar');
   const motorBBar = document.getElementById('motor-b-bar');
   const muteBtn = document.getElementById('mute-btn');
+  const polarityBtn = document.getElementById('polarity-btn');
   const pulseBtn = document.getElementById('pulse-btn');
 
   // Overlays
@@ -148,6 +149,7 @@
     dpr: 1,
     voltage: 6.0,
     targetDialV: 6.0,
+    polarity: '+',
     targetVoltage: 6.0,
     integrity: 100,
     temp: -42.0,
@@ -267,6 +269,7 @@
 
     state.signals.push({
       type,
+      polarity: Math.random() < 0.5 ? '+' : '-',
       x: core.x + Math.cos(angle) * dist,
       y: core.y + Math.sin(angle) * dist,
       vx: -Math.cos(angle) * speed,
@@ -314,7 +317,7 @@
       if (!sig.alive) continue;
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       const diff = Math.abs(state.voltage - sig.targetV);
-      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85) {
+      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85 && sig.polarity === state.polarity) {
         neutralizeSignal(sig, true);
         hitAny = true;
       }
@@ -496,7 +499,7 @@
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       if (d <= core.r + sig.radius) {
         const diff = Math.abs(state.voltage - sig.targetV);
-        if (sig.type === 'harmonic' && diff <= 0.65) {
+        if (sig.type === 'harmonic' && diff <= 0.65 && sig.polarity === state.polarity) {
           neutralizeSignal(sig, false);
         } else {
           damageCore(sig);
@@ -984,7 +987,7 @@
       ctx.arc(sig.x, sig.y, sig.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      if (aligned) {
+      if (aligned && sig.polarity === state.polarity) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -992,10 +995,16 @@
         ctx.stroke();
       }
 
+      ctx.fillStyle = '#051526';
+      ctx.font = '700 14px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sig.polarity, sig.x, sig.y + 1);
+      ctx.textBaseline = 'alphabetic';
+
       ctx.fillStyle = '#e6f4ff';
       ctx.font = '700 12px Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${sig.targetV.toFixed(1)}V`, sig.x, sig.y - sig.radius - 8);
+      ctx.fillText(`${sig.polarity}${sig.targetV.toFixed(1)}V`, sig.x, sig.y - sig.radius - 8);
     }
   }
 
@@ -1048,6 +1057,8 @@
     if (e.code === 'Space') {
       e.preventDefault();
       triggerPulse();
+    } else if (e.code === 'KeyP') {
+      togglePolarity();
     } else if (e.code === 'KeyM') {
       audio.toggleMute();
     }
@@ -1167,6 +1178,16 @@
     canvas.style.cursor = state.wiperHovered || state.hoveredBridgeIndex !== -1 ? 'grab' : 'default';
   });
 
+  function togglePolarity() {
+    state.polarity = state.polarity === '+' ? '-' : '+';
+    polarityBtn.textContent = `POLARITY: ${state.polarity}`;
+    audio.playDialTick(state.polarity === '+' ? 10 : 2);
+  }
+
+  polarityBtn.addEventListener('click', () => {
+    audio.init();
+    togglePolarity();
+  });
   pulseBtn.addEventListener('click', () => {
     audio.init();
     triggerPulse();
