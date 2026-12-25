@@ -370,6 +370,31 @@ html, body {
   margin-bottom: 14px;
 }
 
+.manual-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  margin-bottom: 14px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.manual-item {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2px solid var(--cyan);
+  padding: 6px 10px;
+  border-radius: 0 6px 6px 0;
+}
+
+.manual-item strong {
+  color: var(--ice);
+}
+
 .control-dock {
   display: flex;
   align-items: center;
