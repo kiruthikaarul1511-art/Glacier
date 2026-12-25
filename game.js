@@ -330,13 +330,14 @@
       alpha: 0.9
     });
 
-    // Check if any aligned signal is within pulse range
+    // Check if any aligned signal is within pulse range (tighter tolerance in Sector 02+)
+    const pulseTol = state.sector === 1 ? 0.85 : Math.max(0.38, 0.65 - (state.sector - 1) * 0.08);
     let hitAny = false;
     for (const sig of state.signals) {
       if (!sig.alive) continue;
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       const diff = Math.abs(state.voltage - sig.targetV);
-      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85 && sig.polarity !== state.polarity) {
+      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= pulseTol && sig.polarity !== state.polarity) {
         neutralizeSignal(sig, true);
         hitAny = true;
       }
@@ -582,7 +583,8 @@
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       if (d <= core.r + sig.radius) {
         const diff = Math.abs(state.voltage - sig.targetV);
-        if (sig.type === 'harmonic' && diff <= 0.65 && sig.polarity !== state.polarity) {
+        const harmTol = state.sector === 1 ? 0.65 : Math.max(0.28, 0.55 - (state.sector - 1) * 0.08);
+        if (sig.type === 'harmonic' && diff <= harmTol && sig.polarity !== state.polarity) {
           neutralizeSignal(sig, false);
         } else {
           damageCore(sig);
