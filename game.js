@@ -721,11 +721,18 @@
   }
 
   function drawIcyCrevasses(w, h) {
-    const crevasses = [
-      [w * 0.14, h * 0.86, w * 0.22, h * 0.98],
-      [w * 0.46, h * 0.84, w * 0.53, h * 0.99],
-      [w * 0.75, h * 0.85, w * 0.84, h * 0.98]
-    ];
+    const crevasses =
+      state.sector >= 2
+        ? [
+            [w * 0.1, h * 0.85, w * 0.27, h * 0.99],
+            [w * 0.41, h * 0.83, w * 0.58, h * 0.99],
+            [w * 0.71, h * 0.84, w * 0.9, h * 0.99]
+          ]
+        : [
+            [w * 0.14, h * 0.86, w * 0.22, h * 0.98],
+            [w * 0.46, h * 0.84, w * 0.53, h * 0.99],
+            [w * 0.75, h * 0.85, w * 0.84, h * 0.98]
+          ];
     for (const [x1, y1, x2, y2] of crevasses) {
       const cg = ctx.createLinearGradient(x1, y1, x2, y2);
       cg.addColorStop(0, 'rgba(92, 225, 255, 0.35)');
@@ -752,6 +759,13 @@
   }
 
   function getCrevasseBridgeRects(w, h) {
+    if (state.sector >= 2) {
+      return [
+        { x1: w * 0.08, x2: w * 0.29, y: h * 0.89 },
+        { x1: w * 0.39, x2: w * 0.6, y: h * 0.87 },
+        { x1: w * 0.69, x2: w * 0.91, y: h * 0.88 }
+      ];
+    }
     return [
       { x1: w * 0.11, x2: w * 0.25, y: h * 0.89 },
       { x1: w * 0.43, x2: w * 0.56, y: h * 0.87 },
@@ -1333,6 +1347,7 @@
     state.sector = 2;
     state.sectorProgress = 0;
     state.running = true;
+    showFeedback('SECTOR 02: HIGH-PRESSURE ICEFIELD', '#5ce1ff');
     updateHUD();
   });
 
