@@ -502,6 +502,9 @@
     state.paused = false;
     overlayPause.classList.remove('active');
     state.voltage = 6.0;
+    state.targetDialV = 6.0;
+    state.polarity = '+';
+    polarityBtn.textContent = 'POLARITY: +';
     state.integrity = 100;
     state.temp = -42.0;
     state.score = 0;
@@ -518,8 +521,10 @@
     state.pulses = [];
     state.cornices = [];
     state.corniceTimer = 4.5;
+    state.crevasseBridges.forEach((b) => { b.locked = false; });
     overlayStart.classList.remove('active');
     overlayGameOver.classList.remove('active');
+    overlayVictory.classList.remove('active');
     updateHUD();
   }
 
@@ -1512,7 +1517,7 @@
     state.lastDragY = e.clientY;
     pointerToDialVoltage(e.clientX, e.clientY);
     canvas.style.cursor = 'grabbing';
-    canvas.setPointerCapture(e.clientId || e.pointerId);
+    canvas.setPointerCapture(e.pointerId);
   });
 
   canvas.addEventListener('pointermove', (e) => {
