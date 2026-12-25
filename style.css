@@ -280,6 +280,96 @@ html, body {
   box-shadow: 0 6px 22px rgba(92, 225, 255, 0.35);
 }
 
+.menu-view {
+  display: none;
+}
+
+.menu-view.active {
+  display: block;
+}
+
+.menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.menu-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--ice);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-ice);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.menu-btn:hover {
+  background: rgba(92, 225, 255, 0.14);
+  border-color: var(--cyan);
+}
+
+.menu-btn.danger {
+  color: #ff8fa3;
+  border-color: rgba(255, 77, 109, 0.35);
+}
+
+.menu-btn.danger:hover {
+  background: rgba(255, 77, 109, 0.15);
+  border-color: var(--danger);
+}
+
+.sub-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: var(--cyan);
+  margin-bottom: 12px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.level-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-ice);
+  border-radius: 8px;
+  color: var(--ice);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.level-btn span {
+  font-size: 10px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.level-btn.selected {
+  background: rgba(92, 225, 255, 0.18);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(92, 225, 255, 0.2);
+}
+
+.subtitle.small {
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
 .control-dock {
   display: flex;
   align-items: center;

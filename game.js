@@ -21,6 +21,16 @@
   const overlayGameOver = document.getElementById('overlay-gameover');
   const startBtn = document.getElementById('start-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const levelsBtn = document.getElementById('levels-btn');
+  const levelsPlayBtn = document.getElementById('levels-play-btn');
+  const instructionsBtn = document.getElementById('instructions-btn');
+  const menuSoundBtn = document.getElementById('menu-sound-btn');
+  const exitBtn = document.getElementById('exit-btn');
+  const menuMain = document.getElementById('menu-main');
+  const menuLevels = document.getElementById('menu-levels');
+  const menuInstructions = document.getElementById('menu-instructions');
+  const levelBtns = document.querySelectorAll('.level-btn');
+  const backBtns = document.querySelectorAll('.back-btn');
   const bestScoreStart = document.getElementById('best-score-start');
   const finalScoreEl = document.getElementById('final-score');
   const finalBestEl = document.getElementById('final-best');
@@ -51,6 +61,9 @@
     toggleMute() {
       this.muted = !this.muted;
       muteBtn.textContent = this.muted ? '🔇' : '🔊';
+      if (menuSoundBtn) {
+        menuSoundBtn.textContent = this.muted ? 'SOUND: OFF' : 'SOUND: ON';
+      }
     }
 
     playDialTick(voltage) {
@@ -137,6 +150,7 @@
     bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
     combo: 1,
     sector: 1,
+    selectedSector: 1,
     sectorProgress: 0,
     spawnTimer: 0,
     pulseCooldown: 0,
@@ -333,7 +347,7 @@
     state.temp = -42.0;
     state.score = 0;
     state.combo = 1;
-    state.sector = 1;
+    state.sector = state.selectedSector || 1;
     state.sectorProgress = 0;
     state.spawnTimer = 0.6;
     state.pulseCooldown = 0;
@@ -853,8 +867,33 @@
     audio.init();
     triggerPulse();
   });
+  function showMenuView(view) {
+    [menuMain, menuLevels, menuInstructions].forEach((v) => v.classList.remove('active'));
+    view.classList.add('active');
+  }
+
   muteBtn.addEventListener('click', () => audio.toggleMute());
-  startBtn.addEventListener('click', startGame);
+  menuSoundBtn.addEventListener('click', () => audio.toggleMute());
+  startBtn.addEventListener('click', () => {
+    state.selectedSector = 1;
+    startGame();
+  });
+  levelsBtn.addEventListener('click', () => showMenuView(menuLevels));
+  instructionsBtn.addEventListener('click', () => showMenuView(menuInstructions));
+  backBtns.forEach((btn) => btn.addEventListener('click', () => showMenuView(menuMain)));
+  levelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      levelBtns.forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.selectedSector = Number(btn.dataset.sector) || 1;
+    });
+  });
+  levelsPlayBtn.addEventListener('click', startGame);
+  exitBtn.addEventListener('click', () => {
+    window.close();
+    overlayStart.querySelector('.subtitle').textContent =
+      'Station G1126 placed on standby. You may close this browser tab.';
+  });
   restartBtn.addEventListener('click', startGame);
 
   resize();

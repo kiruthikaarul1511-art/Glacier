@@ -47,13 +47,42 @@
           <div class="panel-tag">CRYO-STATION // G1126</div>
           <h1>GLACIER POTENTIOMETER</h1>
           <p class="subtitle">Tune the cryogenic potentiometer to neutralize incoming glacial pressure waves and thermal spikes before they fracture the core.</p>
-          <div class="controls-grid">
-            <div class="ctrl-item"><strong>DIAL</strong><span>Drag, Scroll, or A / D / ← / →</span></div>
-            <div class="ctrl-item"><strong>CRYO-PULSE</strong><span>Spacebar or Click PULSE</span></div>
-            <div class="ctrl-item"><strong>MUTE</strong><span>Press M</span></div>
+
+          <div id="menu-main" class="menu-view active">
+            <div class="best-row">HIGH SCORE: <span id="best-score-start">0</span></div>
+            <div class="menu-stack">
+              <button id="start-btn" class="primary-btn">START GAME</button>
+              <button id="levels-btn" class="menu-btn">LEVEL SELECTION</button>
+              <button id="instructions-btn" class="menu-btn">INSTRUCTIONS</button>
+              <button id="menu-sound-btn" class="menu-btn">SOUND: ON</button>
+              <button id="exit-btn" class="menu-btn danger">EXIT</button>
+            </div>
           </div>
-          <div class="best-row">HIGH SCORE: <span id="best-score-start">0</span></div>
-          <button id="start-btn" class="primary-btn">INITIALIZE G1126</button>
+
+          <div id="menu-levels" class="menu-view">
+            <div class="sub-title">SELECT STARTING SECTOR</div>
+            <div class="level-grid">
+              <button class="level-btn selected" data-sector="1">SECTOR 01<span>CALIBRATION</span></button>
+              <button class="level-btn" data-sector="2">SECTOR 02<span>THERMAL SURGE</span></button>
+              <button class="level-btn" data-sector="3">SECTOR 03<span>GLITCH RIFT</span></button>
+              <button class="level-btn" data-sector="4">SECTOR 04<span>CRYO STORM</span></button>
+            </div>
+            <div class="menu-stack">
+              <button id="levels-play-btn" class="primary-btn">LAUNCH SECTOR</button>
+              <button class="menu-btn back-btn">BACK TO MENU</button>
+            </div>
+          </div>
+
+          <div id="menu-instructions" class="menu-view">
+            <div class="sub-title">STATION MANUAL</div>
+            <div class="controls-grid">
+              <div class="ctrl-item"><strong>DIAL</strong><span>Drag, Scroll, or A / D / ← / →</span></div>
+              <div class="ctrl-item"><strong>CRYO-PULSE</strong><span>Spacebar or Click PULSE</span></div>
+              <div class="ctrl-item"><strong>MUTE</strong><span>Press M or Sound Button</span></div>
+            </div>
+            <p class="subtitle small">Match Harmonic (cyan) waves on arrival, or tune &amp; pulse Thermal (amber) and Glitch (violet) anomalies.</p>
+            <button class="menu-btn back-btn">BACK TO MENU</button>
+          </div>
         </div>
       </div>
 
