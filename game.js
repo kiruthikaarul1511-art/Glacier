@@ -600,11 +600,92 @@
       ctx.fill();
     }
 
+    // Icy crevasses in the glacier basin
+    drawIcyCrevasses(w, h);
+
     // Icy platforms under the dial and core
     const dial = getDialCenter();
     const core = getCoreCenter();
     drawIcePlatform(dial.x, dial.y + dial.r * 0.92, dial.r * 1.45, 16);
     drawIcePlatform(core.x, core.y + core.r * 1.35, core.r * 2.4, 14);
+  }
+
+  function drawIcyCrevasses(w, h) {
+    const crevasses = [
+      [w * 0.14, h * 0.86, w * 0.22, h * 0.98],
+      [w * 0.46, h * 0.84, w * 0.53, h * 0.99],
+      [w * 0.75, h * 0.85, w * 0.84, h * 0.98]
+    ];
+    for (const [x1, y1, x2, y2] of crevasses) {
+      const cg = ctx.createLinearGradient(x1, y1, x2, y2);
+      cg.addColorStop(0, 'rgba(92, 225, 255, 0.35)');
+      cg.addColorStop(1, 'rgba(2, 8, 19, 0.95)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo((x1 + x2) * 0.52, y1 + 14);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x1 - 12, y2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(191, 239, 255, 0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo((x1 + x2) * 0.52, y1 + 14);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+  }
+
+  function drawTwinMotors() {
+    const core = getCoreCenter();
+    const dial = getDialCenter();
+    const motorOffset = core.r * 1.9;
+    const motors = [
+      { x: core.x - motorOffset, y: core.y + core.r * 0.55, dir: 1 },
+      { x: core.x + motorOffset, y: core.y + core.r * 0.55, dir: -1 }
+    ];
+
+    // Power conduit from potentiometer assembly to core
+    ctx.strokeStyle = 'rgba(92, 225, 255, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(dial.x + dial.r * 0.85, dial.y);
+    ctx.lineTo(core.x - core.r, core.y);
+    ctx.stroke();
+
+    for (const m of motors) {
+      // Conduit to core
+      ctx.strokeStyle = 'rgba(92, 225, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(core.x, core.y);
+      ctx.stroke();
+
+      // Motor housing
+      ctx.fillStyle = 'rgba(10, 28, 48, 0.92)';
+      ctx.strokeStyle = '#5ce1ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning rotor blades
+      const spin = state.time * (2.5 + state.voltage * 0.4) * m.dir;
+      ctx.strokeStyle = '#bfefff';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = spin + (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x + Math.cos(a) * 11, m.y + Math.sin(a) * 11);
+        ctx.stroke();
+      }
+    }
   }
 
   function drawIcePlatform(cx, cy, width, height) {
@@ -806,6 +887,7 @@
       ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
     }
     drawBackground();
+    drawTwinMotors();
     drawCore();
     drawDial();
     drawSignals();
