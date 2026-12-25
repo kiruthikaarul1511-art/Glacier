@@ -449,11 +449,115 @@
     updateHUD();
   }
 
+  function drawAlpineEnvironment() {
+    const w = state.width;
+    const h = state.height;
+
+    // Deep blue winter sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#020813');
+    sky.addColorStop(0.48, '#081e3a');
+    sky.addColorStop(0.82, '#0f345c');
+    sky.addColorStop(1, '#184b7a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle polar aurora ribbon
+    const aurora = ctx.createRadialGradient(w * 0.55, h * 0.18, 20, w * 0.55, h * 0.18, w * 0.55);
+    aurora.addColorStop(0, 'rgba(92, 225, 255, 0.14)');
+    aurora.addColorStop(0.5, 'rgba(46, 134, 222, 0.06)');
+    aurora.addColorStop(1, 'rgba(8, 30, 58, 0)');
+    ctx.fillStyle = aurora;
+    ctx.fillRect(0, 0, w, h * 0.6);
+
+    // Distant frozen mountain range
+    const farPeaks = [
+      [0, h * 0.68], [w * 0.12, h * 0.42], [w * 0.25, h * 0.58],
+      [w * 0.38, h * 0.34], [w * 0.52, h * 0.55], [w * 0.66, h * 0.31],
+      [w * 0.8, h * 0.52], [w * 0.92, h * 0.38], [w, h * 0.62], [w, h], [0, h]
+    ];
+    ctx.fillStyle = '#0b2545';
+    ctx.beginPath();
+    farPeaks.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid-ground alpine peaks with snow-lit ridges
+    const midPeaks = [
+      [0, h * 0.76], [w * 0.16, h * 0.5], [w * 0.3, h * 0.66],
+      [w * 0.46, h * 0.44], [w * 0.62, h * 0.68], [w * 0.78, h * 0.47],
+      [w * 0.94, h * 0.67], [w, h * 0.72], [w, h], [0, h]
+    ];
+    const mtnGrad = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.85);
+    mtnGrad.addColorStop(0, '#194978');
+    mtnGrad.addColorStop(1, '#091d36');
+    ctx.fillStyle = mtnGrad;
+    ctx.beginPath();
+    midPeaks.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow caps on mid-ground peaks
+    ctx.strokeStyle = 'rgba(205, 240, 255, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < midPeaks.length - 3; i++) {
+      const [px, py] = midPeaks[i];
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Snowy glacier landscape at bottom
+    const snowGround = ctx.createLinearGradient(0, h * 0.76, 0, h);
+    snowGround.addColorStop(0, 'rgba(130, 205, 245, 0.22)');
+    snowGround.addColorStop(0.35, 'rgba(24, 72, 118, 0.65)');
+    snowGround.addColorStop(1, '#061529');
+    ctx.fillStyle = snowGround;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.82);
+    ctx.quadraticCurveTo(w * 0.25, h * 0.75, w * 0.52, h * 0.81);
+    ctx.quadraticCurveTo(w * 0.78, h * 0.87, w, h * 0.78);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Icy platforms under the dial and core
+    const dial = getDialCenter();
+    const core = getCoreCenter();
+    drawIcePlatform(dial.x, dial.y + dial.r * 0.92, dial.r * 1.45, 16);
+    drawIcePlatform(core.x, core.y + core.r * 1.35, core.r * 2.4, 14);
+  }
+
+  function drawIcePlatform(cx, cy, width, height) {
+    const x = cx - width / 2;
+    const grad = ctx.createLinearGradient(x, cy, x, cy + height);
+    grad.addColorStop(0, 'rgba(180, 238, 255, 0.42)');
+    grad.addColorStop(1, 'rgba(42, 128, 185, 0.18)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, cy);
+    ctx.lineTo(x + width - 12, cy);
+    ctx.lineTo(x + width, cy + height);
+    ctx.lineTo(x, cy + height);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(191, 239, 255, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, cy);
+    ctx.lineTo(x + width - 12, cy);
+    ctx.stroke();
+  }
+
   function drawBackground() {
     ctx.clearRect(0, 0, state.width, state.height);
+    drawAlpineEnvironment();
 
-    // Subtle grid
-    ctx.strokeStyle = 'rgba(92, 225, 255, 0.05)';
+    // Subtle telemetry grid
+    ctx.strokeStyle = 'rgba(92, 225, 255, 0.04)';
     ctx.lineWidth = 1;
     const step = 48;
     for (let x = 0; x < state.width; x += step) {
