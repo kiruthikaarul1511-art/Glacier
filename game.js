@@ -166,6 +166,13 @@
     dragging: false,
     wiperHovered: false,
     wiperSelected: false,
+    activeBridgeIndex: -1,
+    hoveredBridgeIndex: -1,
+    crevasseBridges: [
+      { pos: 0.35 },
+      { pos: 0.55 },
+      { pos: 0.72 }
+    ],
     lastDragX: 0,
     lastDragY: 0
   };
@@ -647,6 +654,66 @@
       ctx.lineTo(x2, y2);
       ctx.stroke();
     }
+
+    drawCrevasseBridges(w, h);
+  }
+
+  function getCrevasseBridgeRects(w, h) {
+    return [
+      { x1: w * 0.11, x2: w * 0.25, y: h * 0.89 },
+      { x1: w * 0.43, x2: w * 0.56, y: h * 0.87 },
+      { x1: w * 0.72, x2: w * 0.87, y: h * 0.88 }
+    ];
+  }
+
+  function drawCrevasseBridges(w, h) {
+    const rects = getCrevasseBridgeRects(w, h);
+    rects.forEach((b, idx) => {
+      const bridge = state.crevasseBridges[idx];
+      const wx = b.x1 + (b.x2 - b.x1) * bridge.pos;
+      const bridgeV = bridge.pos * MAX_V;
+      const synced = Math.abs(bridgeV - state.voltage) <= 1.0;
+
+      // Bridge rail
+      ctx.strokeStyle = synced ? 'rgba(92, 225, 255, 0.85)' : 'rgba(191, 239, 255, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y);
+      ctx.lineTo(b.x2, b.y);
+      ctx.stroke();
+
+      // End anchors
+      [b.x1, b.x2].forEach((ax) => {
+        ctx.fillStyle = '#0b2545';
+        ctx.strokeStyle = '#5ce1ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.rect(ax - 4, b.y - 6, 8, 12);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Movable wiper contact
+      if (state.hoveredBridgeIndex === idx || state.activeBridgeIndex === idx) {
+        ctx.strokeStyle = 'rgba(191, 239, 255, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(wx, b.y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = synced ? '#7effd4' : '#bfefff';
+      ctx.strokeStyle = '#051526';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(wx, b.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#bfefff';
+      ctx.font = '600 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${bridgeV.toFixed(1)}V`, wx, b.y - 12);
+    });
   }
 
   function drawTwinMotors() {
@@ -982,6 +1049,19 @@
     return Math.hypot(px - wx, py - wy) <= 18;
   }
 
+  function getBridgeWiperAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const rects = getCrevasseBridgeRects(state.width, state.height);
+    for (let i = 0; i < rects.length; i++) {
+      const b = rects[i];
+      const wx = b.x1 + (b.x2 - b.x1) * state.crevasseBridges[i].pos;
+      if (Math.hypot(px - wx, py - b.y) <= 16) return i;
+    }
+    return -1;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     audio.init();
     const rect = canvas.getBoundingClientRect();
@@ -996,6 +1076,15 @@
       }
     }
 
+    const bridgeIdx = getBridgeWiperAt(e.clientX, e.clientY);
+    if (bridgeIdx !== -1) {
+      state.dragging = true;
+      state.activeBridgeIndex = bridgeIdx;
+      canvas.style.cursor = 'grabbing';
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+
     state.dragging = true;
     state.wiperSelected = isOverWiper(e.clientX, e.clientY);
     state.lastDragX = e.clientX;
@@ -1007,8 +1096,17 @@
 
   canvas.addEventListener('pointermove', (e) => {
     state.wiperHovered = isOverWiper(e.clientX, e.clientY);
+    state.hoveredBridgeIndex = getBridgeWiperAt(e.clientX, e.clientY);
     if (!state.dragging) {
-      canvas.style.cursor = state.wiperHovered ? 'grab' : 'default';
+      canvas.style.cursor = state.wiperHovered || state.hoveredBridgeIndex !== -1 ? 'grab' : 'default';
+      return;
+    }
+    if (state.activeBridgeIndex !== -1) {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const b = getCrevasseBridgeRects(state.width, state.height)[state.activeBridgeIndex];
+      state.crevasseBridges[state.activeBridgeIndex].pos = clamp((px - b.x1) / (b.x2 - b.x1), 0, 1);
+      audio.playDialTick(state.crevasseBridges[state.activeBridgeIndex].pos * MAX_V);
       return;
     }
     if (!pointerToDialVoltage(e.clientX, e.clientY)) {
@@ -1023,7 +1121,8 @@
   canvas.addEventListener('pointerup', () => {
     state.dragging = false;
     state.wiperSelected = false;
-    canvas.style.cursor = state.wiperHovered ? 'grab' : 'default';
+    state.activeBridgeIndex = -1;
+    canvas.style.cursor = state.wiperHovered || state.hoveredBridgeIndex !== -1 ? 'grab' : 'default';
   });
 
   pulseBtn.addEventListener('click', () => {
