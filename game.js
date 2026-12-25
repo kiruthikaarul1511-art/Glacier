@@ -317,7 +317,7 @@
       if (!sig.alive) continue;
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       const diff = Math.abs(state.voltage - sig.targetV);
-      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85 && sig.polarity === state.polarity) {
+      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85 && sig.polarity !== state.polarity) {
         neutralizeSignal(sig, true);
         hitAny = true;
       }
@@ -499,7 +499,7 @@
       const d = Math.hypot(sig.x - core.x, sig.y - core.y);
       if (d <= core.r + sig.radius) {
         const diff = Math.abs(state.voltage - sig.targetV);
-        if (sig.type === 'harmonic' && diff <= 0.65 && sig.polarity === state.polarity) {
+        if (sig.type === 'harmonic' && diff <= 0.65 && sig.polarity !== state.polarity) {
           neutralizeSignal(sig, false);
         } else {
           damageCore(sig);
@@ -987,7 +987,7 @@
       ctx.arc(sig.x, sig.y, sig.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      if (aligned && sig.polarity === state.polarity) {
+      if (aligned && sig.polarity !== state.polarity) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
