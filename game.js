@@ -24,6 +24,10 @@
   // Overlays
   const overlayStart = document.getElementById('overlay-start');
   const overlayGameOver = document.getElementById('overlay-gameover');
+  const overlayVictory = document.getElementById('overlay-victory');
+  const victoryScoreEl = document.getElementById('victory-score');
+  const victoryIntegrityEl = document.getElementById('victory-integrity');
+  const nextSectorBtn = document.getElementById('next-sector-btn');
   const startBtn = document.getElementById('start-btn');
   const restartBtn = document.getElementById('restart-btn');
   const levelsBtn = document.getElementById('levels-btn');
@@ -408,6 +412,14 @@
     updateHUD();
   }
 
+  function triggerLevel1Victory() {
+    state.running = false;
+    victoryScoreEl.textContent = state.score;
+    victoryIntegrityEl.textContent = `${Math.round(state.integrity)}%`;
+    overlayVictory.classList.add('active');
+    audio.playLock(5);
+  }
+
   function endGame() {
     state.running = false;
     if (state.score > state.bestScore) {
@@ -505,6 +517,9 @@
         state.score += 150;
         showFeedback('VOLTAGE DIVIDED! +150', '#7effd4');
         audio.playLock(3);
+      }
+      if (state.tutorialObjIndex >= 3 && state.crevasseBridges.some((b) => b.locked)) {
+        triggerLevel1Victory();
       }
     }
 
@@ -1313,6 +1328,13 @@
       'Station G1126 placed on standby. You may close this browser tab.';
   });
   restartBtn.addEventListener('click', startGame);
+  nextSectorBtn.addEventListener('click', () => {
+    overlayVictory.classList.remove('active');
+    state.sector = 2;
+    state.sectorProgress = 0;
+    state.running = true;
+    updateHUD();
+  });
 
   resize();
   requestAnimationFrame(loop);
