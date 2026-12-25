@@ -160,6 +160,9 @@
     selectedSector: 1,
     sectorProgress: 0,
     tutorialObjIndex: 0,
+    feedbackText: '',
+    feedbackColor: '#7effd4',
+    feedbackTimer: 0,
     spawnTimer: 0,
     pulseCooldown: 0,
     shake: 0,
@@ -286,6 +289,12 @@
     });
   }
 
+  function showFeedback(text, color = '#7effd4') {
+    state.feedbackText = text;
+    state.feedbackColor = color;
+    state.feedbackTimer = 1.6;
+  }
+
   function spawnBurst(x, y, color, count = 18) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -344,6 +353,7 @@
     }
     const color = sig.type === 'thermal' ? '#ff9f43' : sig.type === 'glitch' ? '#b388ff' : '#5ce1ff';
     spawnBurst(sig.x, sig.y, color, 22);
+    showFeedback(`LOCKED! +${bonus * state.combo}`, '#7effd4');
     audio.playLock(state.combo);
 
     // Lock the next crevasse bridge on successful opposite-polarity pairing
@@ -365,6 +375,10 @@
     state.combo = 1;
     state.shake = 10;
     spawnBurst(sig.x, sig.y, '#ff4d6d', 26);
+    showFeedback(
+      sig.polarity === state.polarity ? 'MISMATCH! USE OPPOSITE POLARITY (+ ↔ -)' : 'CORE HIT! TUNE VOLTAGE',
+      '#ff4d6d'
+    );
     audio.playHit();
 
     if (state.integrity <= 0) {
@@ -479,14 +493,17 @@
       if (state.tutorialObjIndex === 0 && Math.abs(mA - 6.0) <= 0.4) {
         state.tutorialObjIndex = 1;
         state.score += 100;
+        showFeedback('OBJECTIVE 1 COMPLETE! +100', '#7effd4');
         audio.playLock(1);
       } else if (state.tutorialObjIndex === 1 && Math.abs(b0V - 9.0) <= 0.6) {
         state.tutorialObjIndex = 2;
         state.score += 100;
+        showFeedback('BRIDGE 1 ALIGNED! +100', '#7effd4');
         audio.playLock(2);
       } else if (state.tutorialObjIndex === 2 && Math.abs(mA - 9.0) <= 0.4) {
         state.tutorialObjIndex = 3;
         state.score += 150;
+        showFeedback('VOLTAGE DIVIDED! +150', '#7effd4');
         audio.playLock(3);
       }
     }
@@ -510,6 +527,7 @@
 
     if (state.pulseCooldown > 0) state.pulseCooldown -= dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (state.feedbackTimer > 0) state.feedbackTimer -= dt;
 
     // Spawn signals
     state.spawnTimer -= dt;
@@ -849,10 +867,13 @@
       }
 
       // Divided voltage & state readout under each motor
+      const status = !active ? 'STANDBY' : overdrive ? 'OVERDRIVE' : 'ACTIVE';
       ctx.fillStyle = active ? '#bfefff' : '#7fa2be';
       ctx.font = '600 10px Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`M${m.id}: ${voltage.toFixed(1)}V`, m.x, m.y + 28);
+      ctx.fillStyle = !active ? '#64748b' : overdrive ? '#7effd4' : '#5ce1ff';
+      ctx.fillText(status, m.x, m.y + 40);
     }
   }
 
@@ -1101,6 +1122,14 @@
       ctx.font = '600 12px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(tip, state.width * 0.5, 32);
+    }
+    if (state.feedbackTimer > 0) {
+      ctx.globalAlpha = Math.min(1, state.feedbackTimer);
+      ctx.fillStyle = state.feedbackColor;
+      ctx.font = '700 14px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.feedbackText, state.width * 0.5, 62);
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
