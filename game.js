@@ -58,6 +58,8 @@
       this.ctx = null;
       this.muted = false;
       this.lastTickV = 6;
+      this.musicGain = null;
+      this.musicStarted = false;
     }
 
     init() {
@@ -68,6 +70,25 @@
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
+      if (this.ctx && !this.musicStarted) {
+        this.startMusic();
+      }
+    }
+
+    startMusic() {
+      if (!this.ctx || this.musicStarted) return;
+      this.musicStarted = true;
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.setValueAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime);
+      this.musicGain.connect(this.ctx.destination);
+
+      [110, 164.81, 220].forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        osc.connect(this.musicGain);
+        osc.start();
+      });
     }
 
     toggleMute() {
@@ -76,6 +97,58 @@
       if (menuSoundBtn) {
         menuSoundBtn.textContent = this.muted ? 'SOUND: OFF' : 'SOUND: ON';
       }
+      if (this.musicGain && this.ctx) {
+        this.musicGain.gain.setValueAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime);
+      }
+    }
+
+    playClick() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(480, now + 0.04);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    playMotorActivate() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    playVictory() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [440, 554.37, 659.25, 880].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.11, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.3);
+      });
     }
 
     playDialTick(voltage) {
@@ -448,7 +521,7 @@
     victoryScoreEl.textContent = state.score;
     victoryIntegrityEl.textContent = `${Math.round(state.integrity)}%`;
     overlayVictory.classList.add('active');
-    audio.playLock(5);
+    audio.playVictory();
   }
 
   function endGame() {
@@ -533,7 +606,9 @@
     state.motorA.voltage = state.voltage;
     state.motorB.voltage = MAX_V - state.voltage;
     [state.motorA, state.motorB].forEach((m, idx) => {
+      const wasActive = m.active;
       m.active = m.voltage >= 1.5;
+      if (!wasActive && m.active) audio.playMotorActivate();
       const targetRpm = m.active ? 1.2 + m.voltage * 0.95 : 0;
       m.rpm += (targetRpm - m.rpm) * Math.min(1, dt * 8);
       m.angle += m.rpm * dt * (idx === 0 ? 1 : -1);
@@ -895,13 +970,14 @@
       const bridgeV = bridge.pos * MAX_V;
       const synced = Math.abs(bridgeV - state.voltage) <= 1.0;
 
-      // Bridge rail
+      // Bridge rail (animated pulse when locked)
+      const bridgePulse = bridge.locked ? 0.7 + Math.sin(state.time * 6 + idx) * 0.3 : 1;
       ctx.strokeStyle = bridge.locked
-        ? '#7effd4'
+        ? `rgba(126, 255, 212, ${bridgePulse})`
         : synced
         ? 'rgba(92, 225, 255, 0.85)'
         : 'rgba(191, 239, 255, 0.35)';
-      ctx.lineWidth = bridge.locked ? 5 : 4;
+      ctx.lineWidth = bridge.locked ? 5 + Math.sin(state.time * 6) * 1.2 : 4;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y);
       ctx.lineTo(b.x2, b.y);
@@ -1475,6 +1551,13 @@
     [menuMain, menuLevels, menuInstructions].forEach((v) => v.classList.remove('active'));
     view.classList.add('active');
   }
+
+  document.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.init();
+      audio.playClick();
+    });
+  });
 
   muteBtn.addEventListener('click', () => audio.toggleMute());
   menuSoundBtn.addEventListener('click', () => audio.toggleMute());
