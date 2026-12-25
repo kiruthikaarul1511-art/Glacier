@@ -21,6 +21,12 @@
   const motorABar = document.getElementById('motor-a-bar');
   const motorBBar = document.getElementById('motor-b-bar');
   const muteBtn = document.getElementById('mute-btn');
+  const pauseBtn = document.getElementById('pause-btn');
+  const restartQuickBtn = document.getElementById('restart-quick-btn');
+  const overlayPause = document.getElementById('overlay-pause');
+  const resumeBtn = document.getElementById('resume-btn');
+  const pauseRestartBtn = document.getElementById('pause-restart-btn');
+  const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const polarityBtn = document.getElementById('polarity-btn');
   const pulseBtn = document.getElementById('pulse-btn');
 
@@ -224,6 +230,7 @@
   // Game State
   const state = {
     running: false,
+    paused: false,
     width: 0,
     height: 0,
     dpr: 1,
@@ -492,6 +499,8 @@
   function startGame() {
     audio.init();
     state.running = true;
+    state.paused = false;
+    overlayPause.classList.remove('active');
     state.voltage = 6.0;
     state.integrity = 100;
     state.temp = -42.0;
@@ -614,7 +623,7 @@
       m.angle += m.rpm * dt * (idx === 0 ? 1 : -1);
     });
 
-    if (!state.running) return;
+    if (!state.running || state.paused) return;
     state.elapsedTime += dt;
 
     // Beginner-friendly objectives in Sector 01
@@ -1412,6 +1421,10 @@
     if (e.code === 'Space') {
       e.preventDefault();
       triggerPulse();
+    } else if (e.code === 'Escape') {
+      togglePause();
+    } else if (e.code === 'KeyR') {
+      startGame();
     } else if (e.code === 'KeyP') {
       togglePolarity();
     } else if (e.code === 'KeyM') {
@@ -1559,6 +1572,24 @@
     });
   });
 
+  function togglePause() {
+    if (!state.running) return;
+    state.paused = !state.paused;
+    overlayPause.classList.toggle('active', state.paused);
+  }
+
+  pauseBtn.addEventListener('click', togglePause);
+  resumeBtn.addEventListener('click', togglePause);
+  restartQuickBtn.addEventListener('click', startGame);
+  pauseRestartBtn.addEventListener('click', startGame);
+  pauseMenuBtn.addEventListener('click', () => {
+    state.running = false;
+    state.paused = false;
+    overlayPause.classList.remove('active');
+    overlayStart.classList.add('active');
+    showMenuView(menuMain);
+  });
+
   muteBtn.addEventListener('click', () => audio.toggleMute());
   menuSoundBtn.addEventListener('click', () => audio.toggleMute());
   startBtn.addEventListener('click', () => {
@@ -1587,6 +1618,8 @@
     state.sector = 2;
     state.sectorProgress = 0;
     state.running = true;
+    state.paused = false;
+    overlayPause.classList.remove('active');
     showFeedback('SECTOR 02: HIGH-PRESSURE ICEFIELD', '#5ce1ff');
     updateHUD();
   });

@@ -47,6 +47,8 @@
           <span class="label">COMBO</span>
           <span id="combo-val" class="val mono accent">x1</span>
         </div>
+        <button id="pause-btn" class="icon-btn" title="Pause (Esc)">⏸</button>
+        <button id="restart-quick-btn" class="icon-btn" title="Instant Restart (R)">↻</button>
         <button id="mute-btn" class="icon-btn" title="Toggle Audio (M)">🔊</button>
       </div>
     </header>
@@ -129,6 +131,19 @@
             <div><span>NEXT</span><strong>SECTOR 02</strong></div>
           </div>
           <button id="next-sector-btn" class="primary-btn">PROCEED TO SECTOR 02</button>
+        </div>
+      </div>
+
+      <div id="overlay-pause" class="overlay">
+        <div class="panel">
+          <div class="panel-tag">STATION STANDBY</div>
+          <h2>GAME PAUSED</h2>
+          <p class="subtitle">Cryo-potentiometer telemetry suspended.</p>
+          <div class="menu-stack">
+            <button id="resume-btn" class="primary-btn">RESUME</button>
+            <button id="pause-restart-btn" class="menu-btn">INSTANT RESTART [R]</button>
+            <button id="pause-menu-btn" class="menu-btn">MAIN MENU</button>
+          </div>
         </div>
       </div>
     </main>
