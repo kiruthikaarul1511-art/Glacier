@@ -164,6 +164,8 @@
     clouds: [],
     keys: {},
     dragging: false,
+    wiperHovered: false,
+    wiperSelected: false,
     lastDragX: 0,
     lastDragY: 0
   };
@@ -837,6 +839,24 @@
     ctx.arc(dial.x, dial.y, 7, 0, Math.PI * 2);
     ctx.fill();
 
+    // Interactive Wiper Contact
+    const wx = dial.x + Math.cos(valA) * (dial.r * 0.74);
+    const wy = dial.y + Math.sin(valA) * (dial.r * 0.74);
+    if (state.wiperHovered || state.wiperSelected) {
+      ctx.strokeStyle = 'rgba(191, 239, 255, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 13, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = state.wiperSelected ? '#ffffff' : '#bfefff';
+    ctx.strokeStyle = '#051526';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
     // Label
     ctx.fillStyle = '#7fa2be';
     ctx.font = '600 11px "Segoe UI", sans-serif';
@@ -949,6 +969,19 @@
     setVoltage(state.targetDialV - Math.sign(e.deltaY) * 0.3);
   }, { passive: false });
 
+  function isOverWiper(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const dial = getDialCenter();
+    const startA = Math.PI * 0.75;
+    const norm = (state.voltage - MIN_V) / (MAX_V - MIN_V);
+    const valA = startA + norm * (Math.PI * 1.5);
+    const wx = dial.x + Math.cos(valA) * (dial.r * 0.74);
+    const wy = dial.y + Math.sin(valA) * (dial.r * 0.74);
+    return Math.hypot(px - wx, py - wy) <= 18;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     audio.init();
     const rect = canvas.getBoundingClientRect();
@@ -964,14 +997,20 @@
     }
 
     state.dragging = true;
+    state.wiperSelected = isOverWiper(e.clientX, e.clientY);
     state.lastDragX = e.clientX;
     state.lastDragY = e.clientY;
     pointerToDialVoltage(e.clientX, e.clientY);
-    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+    canvas.setPointerCapture(e.clientId || e.pointerId);
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!state.dragging) return;
+    state.wiperHovered = isOverWiper(e.clientX, e.clientY);
+    if (!state.dragging) {
+      canvas.style.cursor = state.wiperHovered ? 'grab' : 'default';
+      return;
+    }
     if (!pointerToDialVoltage(e.clientX, e.clientY)) {
       const dx = e.clientX - state.lastDragX;
       const dy = e.clientY - state.lastDragY;
@@ -983,6 +1022,8 @@
 
   canvas.addEventListener('pointerup', () => {
     state.dragging = false;
+    state.wiperSelected = false;
+    canvas.style.cursor = state.wiperHovered ? 'grab' : 'default';
   });
 
   pulseBtn.addEventListener('click', () => {
