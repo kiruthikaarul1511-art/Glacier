@@ -720,9 +720,11 @@
     const core = getCoreCenter();
     const dial = getDialCenter();
     const motorOffset = core.r * 1.9;
+    const motorAV = state.voltage;
+    const motorBV = MAX_V - state.voltage;
     const motors = [
-      { x: core.x - motorOffset, y: core.y + core.r * 0.55, dir: 1 },
-      { x: core.x + motorOffset, y: core.y + core.r * 0.55, dir: -1 }
+      { id: 'A', x: core.x - motorOffset, y: core.y + core.r * 0.55, dir: 1, v: motorAV },
+      { id: 'B', x: core.x + motorOffset, y: core.y + core.r * 0.55, dir: -1, v: motorBV }
     ];
 
     // Power conduit from potentiometer assembly to core
@@ -734,9 +736,11 @@
     ctx.stroke();
 
     for (const m of motors) {
-      // Conduit to core
-      ctx.strokeStyle = 'rgba(92, 225, 255, 0.35)';
-      ctx.lineWidth = 2;
+      const share = m.v / MAX_V;
+
+      // Conduit to core (intensity scales with divided voltage)
+      ctx.strokeStyle = `rgba(92, 225, 255, ${0.15 + share * 0.65})`;
+      ctx.lineWidth = 1.5 + share * 2.5;
       ctx.beginPath();
       ctx.moveTo(m.x, m.y);
       ctx.lineTo(core.x, core.y);
@@ -744,15 +748,15 @@
 
       // Motor housing
       ctx.fillStyle = 'rgba(10, 28, 48, 0.92)';
-      ctx.strokeStyle = '#5ce1ff';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = share > 0.5 ? '#7effd4' : '#5ce1ff';
+      ctx.lineWidth = 1.5 + share * 1.2;
       ctx.beginPath();
       ctx.arc(m.x, m.y, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Spinning rotor blades
-      const spin = state.time * (2.5 + state.voltage * 0.4) * m.dir;
+      // Spinning rotor blades (speed proportional to divided voltage)
+      const spin = state.time * (0.6 + m.v * 0.75) * m.dir;
       ctx.strokeStyle = '#bfefff';
       ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) {
@@ -762,6 +766,12 @@
         ctx.lineTo(m.x + Math.cos(a) * 11, m.y + Math.sin(a) * 11);
         ctx.stroke();
       }
+
+      // Divided voltage readout under each motor
+      ctx.fillStyle = '#bfefff';
+      ctx.font = '600 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`M${m.id}: ${m.v.toFixed(1)}V`, m.x, m.y + 28);
     }
   }
 
