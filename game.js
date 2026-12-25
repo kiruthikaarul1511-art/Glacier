@@ -174,6 +174,8 @@
     signals: [],
     particles: [],
     pulses: [],
+    cornices: [],
+    corniceTimer: 4.5,
     snow: [],
     clouds: [],
     keys: {},
@@ -339,6 +341,17 @@
         hitAny = true;
       }
     }
+    for (const c of state.cornices) {
+      if (!c.alive) continue;
+      if (Math.hypot(c.x - core.x, c.y - core.y) < state.pulses[state.pulses.length - 1].maxR * 0.95) {
+        c.alive = false;
+        state.score += 120 * state.combo;
+        spawnBurst(c.x, c.y, '#e6f4ff', 20);
+        showFeedback('CORNICE SHATTERED! +120', '#7effd4');
+        audio.playLock(state.combo);
+        hitAny = true;
+      }
+    }
     if (!hitAny) {
       state.temp = Math.min(-10, state.temp + 0.4);
     }
@@ -407,6 +420,8 @@
     state.signals = [];
     state.particles = [];
     state.pulses = [];
+    state.cornices = [];
+    state.corniceTimer = 4.5;
     overlayStart.classList.remove('active');
     overlayGameOver.classList.remove('active');
     updateHUD();
@@ -575,6 +590,39 @@
       }
     }
     state.signals = state.signals.filter((s) => s.alive);
+
+    // Shearing snow cornices (active in Sector 02+)
+    if (state.sector >= 2) {
+      state.corniceTimer -= dt;
+      if (state.corniceTimer <= 0) {
+        const fromLeft = Math.random() < 0.5;
+        state.cornices.push({
+          x: fromLeft ? -60 : state.width + 60,
+          y: core.y + (Math.random() - 0.5) * 90,
+          vx: (fromLeft ? 1 : -1) * (95 + state.sector * 15),
+          w: 54,
+          h: 22,
+          alive: true
+        });
+        state.corniceTimer = Math.max(3.2, 6.5 - state.sector * 0.5);
+      }
+    }
+    for (const c of state.cornices) {
+      if (!c.alive) continue;
+      c.x += c.vx * dt;
+      if (Math.hypot(c.x - core.x, c.y - core.y) <= core.r + 24) {
+        c.alive = false;
+        state.integrity = Math.max(0, state.integrity - 15);
+        state.shake = 12;
+        spawnBurst(c.x, c.y, '#ff4d6d', 22);
+        showFeedback('CORNICE IMPACT! -15%', '#ff4d6d');
+        audio.playHit();
+        if (state.integrity <= 0) endGame();
+      } else if (c.x < -120 || c.x > state.width + 120) {
+        c.alive = false;
+      }
+    }
+    state.cornices = state.cornices.filter((c) => c.alive);
 
     // Update pulses
     for (const p of state.pulses) {
@@ -1123,6 +1171,26 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawCornices() {
+    for (const c of state.cornices) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.fillStyle = 'rgba(220, 244, 255, 0.9)';
+      ctx.strokeStyle = '#5ce1ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-c.w * 0.5, 0);
+      ctx.lineTo(-c.w * 0.2, -c.h * 0.6);
+      ctx.lineTo(c.w * 0.5, -c.h * 0.2);
+      ctx.lineTo(c.w * 0.25, c.h * 0.5);
+      ctx.lineTo(-c.w * 0.4, c.h * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.save();
     if (state.shake > 0) {
@@ -1133,6 +1201,7 @@
     drawCore();
     drawDial();
     drawSignals();
+    drawCornices();
     drawPulsesAndParticles();
     if (state.running && state.sector === 1) {
       const objs = [
