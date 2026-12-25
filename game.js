@@ -146,6 +146,7 @@
     particles: [],
     pulses: [],
     snow: [],
+    clouds: [],
     keys: {},
     dragging: false,
     lastDragX: 0,
@@ -163,6 +164,22 @@
     canvas.height = Math.floor(rect.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
     initSnow();
+    initClouds();
+  }
+
+  function initClouds() {
+    state.clouds = [];
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      state.clouds.push({
+        x: Math.random() * state.width,
+        y: state.height * (0.08 + Math.random() * 0.24),
+        w: 140 + Math.random() * 180,
+        h: 26 + Math.random() * 24,
+        speed: 6 + Math.random() * 10,
+        alpha: 0.06 + Math.random() * 0.08
+      });
+    }
   }
 
   function initSnow() {
@@ -377,10 +394,16 @@
 
     // Snow always drifts
     for (const p of state.snow) {
-      p.x += p.vx * dt;
+      p.x += (p.vx + Math.sin(state.time * 1.2 + p.y * 0.01) * 6) * dt;
       p.y += p.vy * dt;
       if (p.x < 0) p.x = state.width;
       if (p.y > state.height) p.y = 0;
+    }
+
+    // Moving clouds
+    for (const c of state.clouds) {
+      c.x += c.speed * dt;
+      if (c.x - c.w > state.width) c.x = -c.w;
     }
 
     if (!state.running) return;
@@ -462,13 +485,32 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle polar aurora ribbon
-    const aurora = ctx.createRadialGradient(w * 0.55, h * 0.18, 20, w * 0.55, h * 0.18, w * 0.55);
-    aurora.addColorStop(0, 'rgba(92, 225, 255, 0.14)');
-    aurora.addColorStop(0.5, 'rgba(46, 134, 222, 0.06)');
+    // Pulsing polar aurora & atmospheric light shafts
+    const pulse = 0.85 + Math.sin(state.time * 0.8) * 0.15;
+    const aurora = ctx.createRadialGradient(
+      w * (0.52 + Math.sin(state.time * 0.25) * 0.05),
+      h * 0.18,
+      20,
+      w * 0.55,
+      h * 0.2,
+      w * 0.6
+    );
+    aurora.addColorStop(0, `rgba(92, 225, 255, ${0.16 * pulse})`);
+    aurora.addColorStop(0.5, `rgba(46, 134, 222, ${0.07 * pulse})`);
     aurora.addColorStop(1, 'rgba(8, 30, 58, 0)');
     ctx.fillStyle = aurora;
-    ctx.fillRect(0, 0, w, h * 0.6);
+    ctx.fillRect(0, 0, w, h * 0.65);
+
+    // Moving winter clouds
+    for (const c of state.clouds) {
+      const cg = ctx.createRadialGradient(c.x, c.y, c.h * 0.2, c.x, c.y, c.w * 0.6);
+      cg.addColorStop(0, `rgba(185, 228, 255, ${c.alpha})`);
+      cg.addColorStop(1, 'rgba(185, 228, 255, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, c.w * 0.55, c.h, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Distant frozen mountain range
     const farPeaks = [
@@ -522,6 +564,27 @@
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
+
+    // Crystalline ice formations along the glacier basin
+    const spires = [
+      [w * 0.06, h * 0.84, 18, 48],
+      [w * 0.09, h * 0.85, 12, 32],
+      [w * 0.41, h * 0.83, 16, 42],
+      [w * 0.88, h * 0.82, 20, 54],
+      [w * 0.92, h * 0.84, 13, 34]
+    ];
+    for (const [sx, sy, sw, sh] of spires) {
+      const ig = ctx.createLinearGradient(sx, sy - sh, sx, sy);
+      ig.addColorStop(0, 'rgba(191, 239, 255, 0.55)');
+      ig.addColorStop(1, 'rgba(30, 95, 155, 0.25)');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.moveTo(sx - sw * 0.5, sy);
+      ctx.lineTo(sx, sy - sh);
+      ctx.lineTo(sx + sw * 0.5, sy);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Icy platforms under the dial and core
     const dial = getDialCenter();
