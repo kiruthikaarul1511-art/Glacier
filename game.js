@@ -159,6 +159,7 @@
     sector: 1,
     selectedSector: 1,
     sectorProgress: 0,
+    tutorialObjIndex: 0,
     spawnTimer: 0,
     pulseCooldown: 0,
     shake: 0,
@@ -381,6 +382,7 @@
     state.combo = 1;
     state.sector = state.selectedSector || 1;
     state.sectorProgress = 0;
+    state.tutorialObjIndex = 0;
     state.spawnTimer = 0.6;
     state.pulseCooldown = 0;
     state.shake = 0;
@@ -469,6 +471,25 @@
     });
 
     if (!state.running) return;
+
+    // Beginner-friendly objectives in Sector 01
+    if (state.sector === 1 && state.tutorialObjIndex < 3) {
+      const mA = state.motorA.voltage;
+      const b0V = state.crevasseBridges[0].pos * MAX_V;
+      if (state.tutorialObjIndex === 0 && Math.abs(mA - 6.0) <= 0.4) {
+        state.tutorialObjIndex = 1;
+        state.score += 100;
+        audio.playLock(1);
+      } else if (state.tutorialObjIndex === 1 && Math.abs(b0V - 9.0) <= 0.6) {
+        state.tutorialObjIndex = 2;
+        state.score += 100;
+        audio.playLock(2);
+      } else if (state.tutorialObjIndex === 2 && Math.abs(mA - 9.0) <= 0.4) {
+        state.tutorialObjIndex = 3;
+        state.score += 150;
+        audio.playLock(3);
+      }
+    }
 
     // Keyboard dial tuning (Shift for fine precision)
     const fine = state.keys['ShiftLeft'] || state.keys['ShiftRight'] ? 0.35 : 1;
@@ -1064,12 +1085,13 @@
     drawSignals();
     drawPulsesAndParticles();
     if (state.running && state.sector === 1) {
-      const tips = [
-        'TUTORIAL: Drag the dial or press A / D to match the target voltage',
-        'TUTORIAL: Press P or click POLARITY so it is OPPOSITE (+ ↔ -)',
-        'TUTORIAL: Press SPACE or click CRYO-PULSE to lock a crevasse bridge!'
+      const objs = [
+        'OBJECTIVE 1/3: Balance Twin Motors equally (MA: 6.0V | MB: 6.0V)',
+        'OBJECTIVE 2/3: Drag Crevasse Bridge 1 slider to 9.0V',
+        'OBJECTIVE 3/3: Divide power to MA: 9.0V | MB: 3.0V',
+        'OBJECTIVES COMPLETE! Neutralize incoming waves to reach Sector 02'
       ];
-      const tip = tips[Math.min(2, state.sectorProgress)];
+      const tip = objs[Math.min(3, state.tutorialObjIndex)];
       ctx.fillStyle = 'rgba(5, 18, 32, 0.78)';
       ctx.fillRect(state.width * 0.5 - 230, 14, 460, 28);
       ctx.strokeStyle = 'rgba(92, 225, 255, 0.45)';
