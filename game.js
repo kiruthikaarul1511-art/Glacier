@@ -264,8 +264,11 @@
     const core = getCoreCenter();
     const angle = (Math.random() - 0.5) * 1.1; // approach from right/upper-right
     const dist = Math.max(state.width, state.height) * 0.55;
-    const baseV = Number((1.0 + Math.random() * 10.0).toFixed(2));
-    const speed = 78 + state.sector * 13 + Math.random() * 20;
+    const baseV =
+      state.sector === 1
+        ? [3.0, 9.0, 6.0][state.sectorProgress % 3]
+        : Number((1.0 + Math.random() * 10.0).toFixed(2));
+    const speed = state.sector === 1 ? 52 : 78 + state.sector * 13 + Math.random() * 20;
 
     state.signals.push({
       type,
@@ -491,7 +494,7 @@
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       spawnSignal();
-      state.spawnTimer = Math.max(0.75, 2.2 - state.sector * 0.14);
+      state.spawnTimer = state.sector === 1 ? 3.0 : Math.max(0.75, 2.2 - state.sector * 0.14);
     }
 
     const core = getCoreCenter();
@@ -1060,6 +1063,23 @@
     drawDial();
     drawSignals();
     drawPulsesAndParticles();
+    if (state.running && state.sector === 1) {
+      const tips = [
+        'TUTORIAL: Drag the dial or press A / D to match the target voltage',
+        'TUTORIAL: Press P or click POLARITY so it is OPPOSITE (+ ↔ -)',
+        'TUTORIAL: Press SPACE or click CRYO-PULSE to lock a crevasse bridge!'
+      ];
+      const tip = tips[Math.min(2, state.sectorProgress)];
+      ctx.fillStyle = 'rgba(5, 18, 32, 0.78)';
+      ctx.fillRect(state.width * 0.5 - 230, 14, 460, 28);
+      ctx.strokeStyle = 'rgba(92, 225, 255, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(state.width * 0.5 - 230, 14, 460, 28);
+      ctx.fillStyle = '#bfefff';
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(tip, state.width * 0.5, 32);
+    }
     ctx.restore();
   }
 
