@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Glacier Potentiometer (G1126)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="badge">G1126</span>
+        <span class="title">GLACIER POTENTIOMETER</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">INTEGRITY</span>
+          <div class="bar-wrap"><div id="integrity-bar" class="bar-fill"></div></div>
+          <span id="integrity-val" class="val">100%</span>
+        </div>
+        <div class="stat">
+          <span class="label">CORE TEMP</span>
+          <span id="temp-val" class="val mono">-42.0°C</span>
+        </div>
+        <div class="stat">
+          <span class="label">SECTOR</span>
+          <span id="sector-val" class="val mono">01</span>
+        </div>
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="score-val" class="val mono">00000</span>
+        </div>
+        <div class="stat">
+          <span class="label">COMBO</span>
+          <span id="combo-val" class="val mono accent">x1</span>
+        </div>
+        <button id="mute-btn" class="icon-btn" title="Toggle Audio (M)">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <div id="overlay-start" class="overlay active">
+        <div class="panel">
+          <div class="panel-tag">CRYO-STATION // G1126</div>
+          <h1>GLACIER POTENTIOMETER</h1>
+          <p class="subtitle">Tune the cryogenic potentiometer to neutralize incoming glacial pressure waves and thermal spikes before they fracture the core.</p>
+          <div class="controls-grid">
+            <div class="ctrl-item"><strong>DIAL</strong><span>Drag, Scroll, or A / D / ← / →</span></div>
+            <div class="ctrl-item"><strong>CRYO-PULSE</strong><span>Spacebar or Click PULSE</span></div>
+            <div class="ctrl-item"><strong>MUTE</strong><span>Press M</span></div>
+          </div>
+          <div class="best-row">HIGH SCORE: <span id="best-score-start">0</span></div>
+          <button id="start-btn" class="primary-btn">INITIALIZE G1126</button>
+        </div>
+      </div>
+
+      <div id="overlay-gameover" class="overlay">
+        <div class="panel">
+          <div class="panel-tag danger">CORE FRACTURE DETECTED</div>
+          <h2>STATION OFFLINE</h2>
+          <p class="subtitle">Glacier integrity reached 0%. Telemetry log saved.</p>
+          <div class="final-stats">
+            <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
+            <div><span>HIGH SCORE</span><strong id="final-best">0</strong></div>
+            <div><span>SECTOR REACHED</span><strong id="final-sector">1</strong></div>
+          </div>
+          <button id="restart-btn" class="primary-btn">REBOOT STATION</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="control-dock">
+      <div class="readout-group">
+        <span class="label">DIAL VOLTAGE</span>
+        <span id="voltage-readout" class="mono big">6.00 V</span>
+      </div>
+      <button id="pulse-btn" class="pulse-btn">CRYO-PULSE [SPACE]</button>
+      <div class="readout-group right">
+        <span class="label">TARGET</span>
+        <span id="target-readout" class="mono big cyan">--.-- V</span>
+      </div>
+    </footer>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

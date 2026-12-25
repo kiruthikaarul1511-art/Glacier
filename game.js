@@ -1,0 +1,695 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD elements
+  const integrityBar = document.getElementById('integrity-bar');
+  const integrityVal = document.getElementById('integrity-val');
+  const tempVal = document.getElementById('temp-val');
+  const sectorVal = document.getElementById('sector-val');
+  const scoreVal = document.getElementById('score-val');
+  const comboVal = document.getElementById('combo-val');
+  const voltageReadout = document.getElementById('voltage-readout');
+  const targetReadout = document.getElementById('target-readout');
+  const muteBtn = document.getElementById('mute-btn');
+  const pulseBtn = document.getElementById('pulse-btn');
+
+  // Overlays
+  const overlayStart = document.getElementById('overlay-start');
+  const overlayGameOver = document.getElementById('overlay-gameover');
+  const startBtn = document.getElementById('start-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const bestScoreStart = document.getElementById('best-score-start');
+  const finalScoreEl = document.getElementById('final-score');
+  const finalBestEl = document.getElementById('final-best');
+  const finalSectorEl = document.getElementById('final-sector');
+
+  const STORAGE_KEY = 'g1126_glacier_potentiometer_best';
+  const MIN_V = 0;
+  const MAX_V = 12;
+
+  // Procedural Web Audio Engine
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.lastTickV = 6;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      muteBtn.textContent = this.muted ? '🔇' : '🔊';
+    }
+
+    playDialTick(voltage) {
+      if (this.muted || !this.ctx) return;
+      if (Math.abs(voltage - this.lastTickV) < 0.25) return;
+      this.lastTickV = voltage;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 + voltage * 45, now);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    }
+
+    playPulse() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    }
+
+    playLock(combo = 1) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const base = 420 + Math.min(combo, 10) * 35;
+      [base, base * 1.25].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.05);
+        gain.gain.setValueAtTime(0.11, now + i * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + i * 0.05);
+        osc.stop(now + i * 0.05 + 0.17);
+      });
+    }
+
+    playHit() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(130, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.24);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+    }
+  }
+
+  const audio = new AudioEngine();
+
+  // Game State
+  const state = {
+    running: false,
+    width: 0,
+    height: 0,
+    dpr: 1,
+    voltage: 6.0,
+    targetVoltage: 6.0,
+    integrity: 100,
+    temp: -42.0,
+    score: 0,
+    bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
+    combo: 1,
+    sector: 1,
+    sectorProgress: 0,
+    spawnTimer: 0,
+    pulseCooldown: 0,
+    shake: 0,
+    time: 0,
+    signals: [],
+    particles: [],
+    pulses: [],
+    snow: [],
+    keys: {},
+    dragging: false,
+    lastDragX: 0,
+    lastDragY: 0
+  };
+
+  bestScoreStart.textContent = state.bestScore;
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.width = rect.width;
+    state.height = rect.height;
+    canvas.width = Math.floor(rect.width * state.dpr);
+    canvas.height = Math.floor(rect.height * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    initSnow();
+  }
+
+  function initSnow() {
+    state.snow = [];
+    const count = Math.floor((state.width * state.height) / 14000);
+    for (let i = 0; i < count; i++) {
+      state.snow.push({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        r: 0.8 + Math.random() * 1.8,
+        vx: -12 - Math.random() * 18,
+        vy: 14 + Math.random() * 24,
+        alpha: 0.15 + Math.random() * 0.45
+      });
+    }
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function setVoltage(v) {
+    state.voltage = clamp(v, MIN_V, MAX_V);
+    audio.playDialTick(state.voltage);
+  }
+
+  function getDialCenter() {
+    const isNarrow = state.width < 680;
+    return {
+      x: isNarrow ? state.width * 0.5 : state.width * 0.23,
+      y: isNarrow ? state.height * 0.68 : state.height * 0.54,
+      r: Math.min(state.width, state.height) * (isNarrow ? 0.18 : 0.19)
+    };
+  }
+
+  function getCoreCenter() {
+    const isNarrow = state.width < 680;
+    return {
+      x: isNarrow ? state.width * 0.5 : state.width * 0.68,
+      y: isNarrow ? state.height * 0.27 : state.height * 0.48,
+      r: Math.min(state.width, state.height) * 0.085
+    };
+  }
+
+  function spawnSignal() {
+    const roll = Math.random();
+    let type = 'harmonic';
+    if (state.sector >= 2 && roll > 0.58 && roll <= 0.86) type = 'thermal';
+    else if (state.sector >= 3 && roll > 0.86) type = 'glitch';
+
+    const core = getCoreCenter();
+    const angle = (Math.random() - 0.5) * 1.1; // approach from right/upper-right
+    const dist = Math.max(state.width, state.height) * 0.55;
+    const baseV = Number((1.0 + Math.random() * 10.0).toFixed(2));
+    const speed = 78 + state.sector * 13 + Math.random() * 20;
+
+    state.signals.push({
+      type,
+      x: core.x + Math.cos(angle) * dist,
+      y: core.y + Math.sin(angle) * dist,
+      vx: -Math.cos(angle) * speed,
+      vy: -Math.sin(angle) * speed,
+      targetV: baseV,
+      baseV,
+      phase: Math.random() * Math.PI * 2,
+      radius: type === 'thermal' ? 18 : 15,
+      alive: true
+    });
+  }
+
+  function spawnBurst(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 180;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
+        r: 2 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function triggerPulse() {
+    if (!state.running || state.pulseCooldown > 0) return;
+    state.pulseCooldown = 0.28;
+    audio.playPulse();
+    const core = getCoreCenter();
+    state.pulses.push({
+      x: core.x,
+      y: core.y,
+      r: core.r * 0.8,
+      maxR: Math.max(state.width, state.height) * 0.42,
+      alpha: 0.9
+    });
+
+    // Check if any aligned signal is within pulse range
+    let hitAny = false;
+    for (const sig of state.signals) {
+      if (!sig.alive) continue;
+      const d = Math.hypot(sig.x - core.x, sig.y - core.y);
+      const diff = Math.abs(state.voltage - sig.targetV);
+      if (d < state.pulses[state.pulses.length - 1].maxR * 0.95 && diff <= 0.85) {
+        neutralizeSignal(sig, true);
+        hitAny = true;
+      }
+    }
+    if (!hitAny) {
+      state.temp = Math.min(-10, state.temp + 0.4);
+    }
+  }
+
+  function neutralizeSignal(sig, viaPulse) {
+    sig.alive = false;
+    const bonus = viaPulse ? 150 : 100;
+    state.score += bonus * state.combo;
+    state.combo = Math.min(12, state.combo + 1);
+    state.sectorProgress += 1;
+    state.temp = Math.max(-48.0, state.temp - 0.8);
+    if (state.sectorProgress >= 6 + state.sector * 2) {
+      state.sector += 1;
+      state.sectorProgress = 0;
+    }
+    const color = sig.type === 'thermal' ? '#ff9f43' : sig.type === 'glitch' ? '#b388ff' : '#5ce1ff';
+    spawnBurst(sig.x, sig.y, color, 22);
+    audio.playLock(state.combo);
+  }
+
+  function damageCore(sig) {
+    sig.alive = false;
+    state.integrity = Math.max(0, state.integrity - (sig.type === 'thermal' ? 18 : 12));
+    state.temp = Math.min(15.0, state.temp + (sig.type === 'thermal' ? 5.5 : 2.5));
+    state.combo = 1;
+    state.shake = 10;
+    spawnBurst(sig.x, sig.y, '#ff4d6d', 26);
+    audio.playHit();
+
+    if (state.integrity <= 0) {
+      endGame();
+    }
+  }
+
+  function startGame() {
+    audio.init();
+    state.running = true;
+    state.voltage = 6.0;
+    state.integrity = 100;
+    state.temp = -42.0;
+    state.score = 0;
+    state.combo = 1;
+    state.sector = 1;
+    state.sectorProgress = 0;
+    state.spawnTimer = 0.6;
+    state.pulseCooldown = 0;
+    state.shake = 0;
+    state.signals = [];
+    state.particles = [];
+    state.pulses = [];
+    overlayStart.classList.remove('active');
+    overlayGameOver.classList.remove('active');
+    updateHUD();
+  }
+
+  function endGame() {
+    state.running = false;
+    if (state.score > state.bestScore) {
+      state.bestScore = state.score;
+      localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+    }
+    finalScoreEl.textContent = state.score;
+    finalBestEl.textContent = state.bestScore;
+    finalSectorEl.textContent = state.sector;
+    overlayGameOver.classList.add('active');
+  }
+
+  function updateHUD() {
+    integrityVal.textContent = `${Math.round(state.integrity)}%`;
+    integrityBar.style.width = `${state.integrity}%`;
+    integrityBar.style.background =
+      state.integrity > 55
+        ? 'linear-gradient(90deg, #5ce1ff, #7effd4)'
+        : state.integrity > 25
+        ? 'linear-gradient(90deg, #ff9f43, #ffd166)'
+        : 'linear-gradient(90deg, #ff4d6d, #ff758f)';
+
+    tempVal.textContent = `${state.temp.toFixed(1)}°C`;
+    sectorVal.textContent = String(state.sector).padStart(2, '0');
+    scoreVal.textContent = String(state.score).padStart(5, '0');
+    comboVal.textContent = `x${state.combo}`;
+    voltageReadout.textContent = `${state.voltage.toFixed(2)} V`;
+
+    // Nearest signal target
+    const core = getCoreCenter();
+    let nearest = null;
+    let bestD = Infinity;
+    for (const s of state.signals) {
+      if (!s.alive) continue;
+      const d = Math.hypot(s.x - core.x, s.y - core.y);
+      if (d < bestD) {
+        bestD = d;
+        nearest = s;
+      }
+    }
+    targetReadout.textContent = nearest ? `${nearest.targetV.toFixed(2)} V` : '--.-- V';
+  }
+
+  function update(dt) {
+    state.time += dt;
+
+    // Snow always drifts
+    for (const p of state.snow) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.x < 0) p.x = state.width;
+      if (p.y > state.height) p.y = 0;
+    }
+
+    if (!state.running) return;
+
+    // Keyboard dial tuning
+    const dialSpeed = 5.8;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA']) {
+      setVoltage(state.voltage - dialSpeed * dt);
+    }
+    if (state.keys['ArrowRight'] || state.keys['KeyD']) {
+      setVoltage(state.voltage + dialSpeed * dt);
+    }
+
+    if (state.pulseCooldown > 0) state.pulseCooldown -= dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    // Spawn signals
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnSignal();
+      state.spawnTimer = Math.max(0.75, 2.2 - state.sector * 0.14);
+    }
+
+    const core = getCoreCenter();
+
+    // Update signals
+    for (const sig of state.signals) {
+      if (!sig.alive) continue;
+      sig.x += sig.vx * dt;
+      sig.y += sig.vy * dt;
+
+      if (sig.type === 'glitch') {
+        sig.phase += dt * 3.2;
+        sig.targetV = clamp(sig.baseV + Math.sin(sig.phase) * 1.1, MIN_V, MAX_V);
+      }
+
+      const d = Math.hypot(sig.x - core.x, sig.y - core.y);
+      if (d <= core.r + sig.radius) {
+        const diff = Math.abs(state.voltage - sig.targetV);
+        if (sig.type === 'harmonic' && diff <= 0.65) {
+          neutralizeSignal(sig, false);
+        } else {
+          damageCore(sig);
+        }
+      }
+    }
+    state.signals = state.signals.filter((s) => s.alive);
+
+    // Update pulses
+    for (const p of state.pulses) {
+      p.r += 540 * dt;
+      p.alpha = Math.max(0, 1 - p.r / p.maxR);
+    }
+    state.pulses = state.pulses.filter((p) => p.alpha > 0.02);
+
+    // Update particles
+    for (const pt of state.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.94;
+      pt.vy *= 0.94;
+      pt.life -= dt;
+    }
+    state.particles = state.particles.filter((pt) => pt.life > 0);
+
+    updateHUD();
+  }
+
+  function drawBackground() {
+    ctx.clearRect(0, 0, state.width, state.height);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(92, 225, 255, 0.05)';
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = 0; x < state.width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, state.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < state.height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(state.width, y);
+      ctx.stroke();
+    }
+
+    // Snow
+    for (const p of state.snow) {
+      ctx.fillStyle = `rgba(210, 240, 255, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawCore() {
+    const core = getCoreCenter();
+
+    // Outer sensor rings
+    ctx.strokeStyle = 'rgba(92, 225, 255, 0.18)';
+    ctx.lineWidth = 1.5;
+    [1.6, 2.5, 3.5].forEach((m) => {
+      ctx.beginPath();
+      ctx.arc(core.x, core.y, core.r * m, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Core glow
+    const grad = ctx.createRadialGradient(core.x, core.y, 4, core.x, core.y, core.r * 1.4);
+    grad.addColorStop(0, 'rgba(191, 239, 255, 0.95)');
+    grad.addColorStop(0.5, 'rgba(92, 225, 255, 0.45)');
+    grad.addColorStop(1, 'rgba(92, 225, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(core.x, core.y, core.r * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core crystal hexagon
+    ctx.strokeStyle = '#bfefff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + state.time * 0.25;
+      const px = core.x + Math.cos(a) * core.r * 0.72;
+      const py = core.y + Math.sin(a) * core.r * 0.72;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  function drawDial() {
+    const dial = getDialCenter();
+    const startA = Math.PI * 0.75;
+    const endA = Math.PI * 2.25;
+    const norm = (state.voltage - MIN_V) / (MAX_V - MIN_V);
+    const valA = startA + norm * (endA - startA);
+
+    // Dial base
+    ctx.fillStyle = 'rgba(8, 20, 34, 0.9)';
+    ctx.beginPath();
+    ctx.arc(dial.x, dial.y, dial.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(92, 225, 255, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Tick marks
+    for (let i = 0; i <= 12; i++) {
+      const a = startA + (i / 12) * (endA - startA);
+      const r1 = dial.r * 0.82;
+      const r2 = dial.r * 0.94;
+      ctx.strokeStyle = i % 3 === 0 ? '#5ce1ff' : 'rgba(191, 239, 255, 0.35)';
+      ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(dial.x + Math.cos(a) * r1, dial.y + Math.sin(a) * r1);
+      ctx.lineTo(dial.x + Math.cos(a) * r2, dial.y + Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // Active arc
+    ctx.strokeStyle = '#5ce1ff';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(dial.x, dial.y, dial.r * 0.74, startA, valA);
+    ctx.stroke();
+
+    // Needle
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(dial.x, dial.y);
+    ctx.lineTo(dial.x + Math.cos(valA) * dial.r * 0.65, dial.y + Math.sin(valA) * dial.r * 0.65);
+    ctx.stroke();
+
+    // Center cap
+    ctx.fillStyle = '#5ce1ff';
+    ctx.beginPath();
+    ctx.arc(dial.x, dial.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = '#7fa2be';
+    ctx.font = '600 11px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('POTENTIOMETER // G1126', dial.x, dial.y + dial.r + 22);
+  }
+
+  function drawSignals() {
+    for (const sig of state.signals) {
+      const aligned = Math.abs(state.voltage - sig.targetV) <= 0.75;
+      const color =
+        sig.type === 'thermal' ? '#ff9f43' : sig.type === 'glitch' ? '#b388ff' : '#5ce1ff';
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(sig.x, sig.y, sig.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (aligned) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sig.x, sig.y, sig.radius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#e6f4ff';
+      ctx.font = '700 12px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${sig.targetV.toFixed(1)}V`, sig.x, sig.y - sig.radius - 8);
+    }
+  }
+
+  function drawPulsesAndParticles() {
+    for (const p of state.pulses) {
+      ctx.strokeStyle = `rgba(92, 225, 255, ${p.alpha})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    ctx.save();
+    if (state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+    drawBackground();
+    drawCore();
+    drawDial();
+    drawSignals();
+    drawPulsesAndParticles();
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  window.addEventListener('resize', resize);
+  window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      triggerPulse();
+    } else if (e.code === 'KeyM') {
+      audio.toggleMute();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    state.keys[e.code] = false;
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setVoltage(state.voltage - Math.sign(e.deltaY) * 0.25);
+  }, { passive: false });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    audio.init();
+    state.dragging = true;
+    state.lastDragX = e.clientX;
+    state.lastDragY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!state.dragging) return;
+    const dx = e.clientX - state.lastDragX;
+    const dy = e.clientY - state.lastDragY;
+    state.lastDragX = e.clientX;
+    state.lastDragY = e.clientY;
+    setVoltage(state.voltage + (dx - dy * 0.5) * 0.035);
+  });
+
+  canvas.addEventListener('pointerup', () => {
+    state.dragging = false;
+  });
+
+  pulseBtn.addEventListener('click', () => {
+    audio.init();
+    triggerPulse();
+  });
+  muteBtn.addEventListener('click', () => audio.toggleMute());
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  resize();
+  requestAnimationFrame(loop);
+})();

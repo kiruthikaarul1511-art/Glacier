@@ -1,0 +1,340 @@
+:root {
+  --bg-deep: #050c14;
+  --bg-panel: rgba(9, 22, 36, 0.88);
+  --border-ice: rgba(110, 215, 255, 0.25);
+  --cyan: #5ce1ff;
+  --ice: #bfefff;
+  --amber: #ff9f43;
+  --danger: #ff4d6d;
+  --violet: #b388ff;
+  --text-main: #e6f4ff;
+  --text-dim: #7fa2be;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #0c2238 0%, var(--bg-deep) 75%);
+  color: var(--text-main);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.mono {
+  font-family: "Cascadia Code", "Consolas", monospace;
+}
+
+.hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  background: rgba(5, 13, 22, 0.9);
+  border-bottom: 1px solid var(--border-ice);
+  gap: 12px;
+  z-index: 10;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  background: rgba(92, 225, 255, 0.15);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  font-size: 14px;
+  color: var(--ice);
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.val {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.val.accent {
+  color: var(--cyan);
+}
+
+.bar-wrap {
+  width: 90px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.bar-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), #7effd4);
+  transition: width 0.18s ease, background 0.25s ease;
+}
+
+.icon-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-ice);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 5px 9px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.icon-btn:hover {
+  background: rgba(92, 225, 255, 0.18);
+}
+
+.stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 9, 16, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 20;
+  padding: 20px;
+}
+
+.overlay.active {
+  display: flex;
+}
+
+.panel {
+  max-width: 460px;
+  width: 100%;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-ice);
+  border-radius: 14px;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 30px rgba(92, 225, 255, 0.1);
+}
+
+.panel-tag {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  color: var(--cyan);
+  background: rgba(92, 225, 255, 0.12);
+  padding: 4px 10px;
+  border-radius: 99px;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+
+.panel-tag.danger {
+  color: var(--danger);
+  background: rgba(255, 77, 109, 0.15);
+}
+
+.panel h1, .panel h2 {
+  font-size: 26px;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+  color: var(--ice);
+}
+
+.subtitle {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  margin-bottom: 18px;
+}
+
+.controls-grid {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.ctrl-item {
+  display: flex;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.ctrl-item strong {
+  color: var(--cyan);
+  letter-spacing: 0.8px;
+}
+
+.best-row {
+  font-size: 13px;
+  color: var(--ice);
+  margin-bottom: 18px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.final-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.final-stats > div {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.final-stats span {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.final-stats strong {
+  font-size: 18px;
+  color: var(--cyan);
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 13px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #03101a;
+  background: linear-gradient(135deg, var(--cyan), #8bf0ff);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.primary-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px rgba(92, 225, 255, 0.35);
+}
+
+.control-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background: rgba(5, 13, 22, 0.94);
+  border-top: 1px solid var(--border-ice);
+  gap: 12px;
+}
+
+.readout-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 110px;
+}
+
+.readout-group.right {
+  text-align: right;
+}
+
+.big {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cyan {
+  color: var(--cyan);
+}
+
+.pulse-btn {
+  padding: 10px 24px;
+  border-radius: 99px;
+  border: 1px solid var(--cyan);
+  background: rgba(92, 225, 255, 0.12);
+  color: var(--ice);
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.pulse-btn:hover {
+  background: rgba(92, 225, 255, 0.24);
+}
+
+.pulse-btn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 680px) {
+  .title { display: none; }
+  .stats { gap: 10px; }
+  .bar-wrap { width: 60px; }
+  .big { font-size: 15px; }
+  .pulse-btn { padding: 9px 14px; font-size: 12px; }
+}
