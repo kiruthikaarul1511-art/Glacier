@@ -610,6 +610,8 @@
     for (const c of state.cornices) {
       if (!c.alive) continue;
       c.x += c.vx * dt;
+
+      // Collision with G1126 Sensor Core
       if (Math.hypot(c.x - core.x, c.y - core.y) <= core.r + 24) {
         c.alive = false;
         state.integrity = Math.max(0, state.integrity - 15);
@@ -618,7 +620,41 @@
         showFeedback('CORNICE IMPACT! -15%', '#ff4d6d');
         audio.playHit();
         if (state.integrity <= 0) endGame();
-      } else if (c.x < -120 || c.x > state.width + 120) {
+        continue;
+      }
+
+      // Collision with Twin Motors
+      const motorOffset = core.r * 1.9;
+      const motorPositions = [
+        { x: core.x - motorOffset, y: core.y + core.r * 0.55, data: state.motorA, id: 'A' },
+        { x: core.x + motorOffset, y: core.y + core.r * 0.55, data: state.motorB, id: 'B' }
+      ];
+      let hitMotor = false;
+      for (const m of motorPositions) {
+        if (Math.hypot(c.x - m.x, c.y - m.y) <= 28) {
+          c.alive = false;
+          m.data.rpm = 0;
+          state.integrity = Math.max(0, state.integrity - 10);
+          state.shake = 9;
+          spawnBurst(m.x, m.y, '#ff9f43', 18);
+          showFeedback(`MOTOR ${m.id} HIT! -10%`, '#ff9f43');
+          audio.playHit();
+          if (state.integrity <= 0) endGame();
+          hitMotor = true;
+          break;
+        }
+      }
+      if (hitMotor) continue;
+
+      // Collision with incoming signals (destabilizes trajectory)
+      for (const sig of state.signals) {
+        if (sig.alive && Math.hypot(c.x - sig.x, c.y - sig.y) <= sig.radius + 22) {
+          sig.vy += (Math.random() - 0.5) * 45;
+          spawnBurst(sig.x, sig.y, '#bfefff', 6);
+        }
+      }
+
+      if (c.x < -120 || c.x > state.width + 120) {
         c.alive = false;
       }
     }
@@ -1173,10 +1209,27 @@
 
   function drawCornices() {
     for (const c of state.cornices) {
+      // Warning trajectory line & edge indicator
+      const warnAlpha = 0.45 + Math.sin(state.time * 12) * 0.35;
+      ctx.strokeStyle = `rgba(255, 77, 109, ${warnAlpha * 0.45})`;
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.x + Math.sign(c.vx) * 140, c.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Warning badge above cornice
+      ctx.fillStyle = `rgba(255, 77, 109, ${warnAlpha})`;
+      ctx.font = '700 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ CORNICE', clamp(c.x, 48, state.width - 48), c.y - c.h - 6);
+
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.fillStyle = 'rgba(220, 244, 255, 0.9)';
-      ctx.strokeStyle = '#5ce1ff';
+      ctx.strokeStyle = '#ff4d6d';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(-c.w * 0.5, 0);
